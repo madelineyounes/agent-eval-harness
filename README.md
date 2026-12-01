@@ -124,3 +124,11 @@ The current CLI scores captured verifier outcomes. The [spec](docs/spec.md) desc
 Work on a branch and use a PR for each change. For behavior changes, include the failing test output and the passing test output in the PR description. Keep explanations in user-facing docs and use descriptive names in code, tests, and workflows.
 
 The required `tests` check covers Ruff lint, Python duplication detection, unit tests, and smoke replays. It also waits for the Harbor and isolated pagination checks when affected files change. GitHub squash-merges ready PRs from branches in this repository after the checks pass. Drafts wait until they are marked ready. Fork PRs follow the regular review and merge flow. After an automated merge that changes the roadmap, the merge workflow dispatches the roadmap sync.
+
+To run lint and duplication checks locally, use the same versions as CI.
+
+```sh
+python -m pip install ruff==0.15.7 pylint==4.0.6
+ruff check .
+python -m pylint --disable=all --enable=duplicate-code --min-similarity-lines=12 --reports=no --score=no agent_eval scripts
+```
