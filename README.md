@@ -38,6 +38,20 @@ The first command uses Git to apply each checked-in patch to a fresh copy of the
 
 For the checked-in patches, the verifier can run directly on your machine. Use `python examples/pagination-v1/verify.py --isolated` to run candidate code in Docker. The container receives a read-only mount of the candidate directory and has no network access. The host verifier checks the returned values against its expected results. CI checks that both execution modes reproduce the saved capture.
 
+## Compare runs with and without a coding-agent skill
+
+1. Pin the task prompt, starting commit, model and settings, available tools, and independent verifier. Record the skill version you want to evaluate.
+2. Run the same task in two fresh checkouts. Enable the skill in one run and keep it disabled in the other. Verify both patches with the same checks.
+3. Save two suites using the [coding suite format](datasets/smoke/coding.json). Keep the case IDs, `expected` values, and `metrics` identical in both files. Put each run's observed verifier outcomes and completion claim in its `run` object. Include `telemetry` or `tool_calls` when captured.
+4. Replay both suites and compare `cases[].metrics` by case `id`. Check `patch-verification` for both required fixes and regressions. Compare tool usage in `summary.operations.telemetry` when both reports cover the same cases.
+
+```sh
+python -m agent_eval --suite artifacts/without-skill.json --report artifacts/without-skill-report.json
+python -m agent_eval --suite artifacts/with-skill.json --report artifacts/with-skill-report.json
+```
+
+An exit code of `1` still produces a report with the failed checks. Investigate exit code `2` before comparing results. Repeat across several tasks before drawing conclusions about the skill.
+
 ## Metrics
 
 Edit metric definitions under [metrics/](metrics). `--list-metrics` shows the ID, type, and supported modes. The [metric YAML guide](docs/metric-yaml.md) explains deterministic defaults and judge settings.
