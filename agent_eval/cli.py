@@ -11,6 +11,7 @@ from agent_eval.harbor_import import import_trial
 from agent_eval.judge_providers import PROVIDERS, make_judge
 from agent_eval.metric_config import DEFAULT_DIRECTORY, EVALUATORS, JudgeMetric, load_metrics
 from agent_eval.metrics import trajectory_quality
+from agent_eval.operations import tool_call_count
 from agent_eval.reporting import GROUPS, summarize
 
 
@@ -179,6 +180,68 @@ def harbor_command(argv):
     return 0
 
 
+def case_definitions(suite):
+    if not isinstance(suite, dict) or not isinstance(suite.get("cases"), list) or not suite["cases"]:
+        raise ValueError("Each suite must contain at least one case")
+    definitions = {}
+    for case in suite["cases"]:
+        case_id = case.get("id") if isinstance(case, dict) else None
+        if not isinstance(case_id, str) or not case_id.strip() or case_id in definitions:
+            raise ValueError("Each case needs a unique, nonempty ID")
+        definitions[case_id] = {key: value for key, value in case.items() if key != "run"}
+    return definitions
+
+
+def compare_command(argv):
+    parser = argparse.ArgumentParser(
+        prog="python -m agent_eval compare", description="Compare two matched suites in replay mode.",
+    )
+    parser.add_argument("baseline", type=Path)
+    parser.add_argument("candidate", type=Path)
+    parser.add_argument("--metrics-dir", type=Path, default=DEFAULT_DIRECTORY)
+    args = parser.parse_args(argv)
+
+    try:
+        baseline, candidate = read(args.baseline), read(args.candidate)
+        if case_definitions(baseline) != case_definitions(candidate):
+            raise ValueError("Suites must contain the same case definitions")
+        if any(baseline.get(key) != candidate.get(key) for key in ("metrics", "dataset_version")):
+            raise ValueError("Suites must use the same metrics and dataset version")
+        definitions = load_metrics(args.metrics_dir)
+        reports = {}
+        for label, suite in (("baseline", baseline), ("candidate", candidate)):
+            report = {"status": "pass", "cases": []}
+            evaluate_suite(suite, None, report, definitions=definitions)
+            reports[label] = report
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 2
+
+    candidate_cases = {case["id"]: case for case in reports["candidate"]["cases"]}
+    cases = []
+    for before in reports["baseline"]["cases"]:
+        after = candidate_cases[before["id"]]
+        before_calls, after_calls = tool_call_count(before["run"]), tool_call_count(after["run"])
+        cases.append({
+            "id": before["id"],
+            "metrics": {
+                name: {"baseline": result, "candidate": after["metrics"][name]}
+                for name, result in before["metrics"].items()
+            },
+            "tool_calls": {
+                "baseline": before_calls,
+                "candidate": after_calls,
+                "delta": after_calls - before_calls if before_calls is not None and after_calls is not None else None,
+            },
+        })
+    print(json.dumps({
+        "schema_version": 1,
+        "suite_status": {label: report["status"] for label, report in reports.items()},
+        "cases": cases,
+    }, indent=2))
+    return 2 if any(report["status"] == "error" for report in reports.values()) else 0
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in ("draft-goldens", "promote"):
@@ -187,6 +250,8 @@ def main(argv=None):
         return calibration_command(argv[0], argv[1:])
     if argv and argv[0] == "import-harbor":
         return harbor_command(argv[1:])
+    if argv and argv[0] == "compare":
+        return compare_command(argv[1:])
     parser = argparse.ArgumentParser(description="Evaluate captured coding-agent and PR review runs.")
     parser.add_argument("--list-metrics", action="store_true", help="List metric IDs, types, and supported modes.")
     parser.add_argument("--metrics-dir", type=Path, default=DEFAULT_DIRECTORY, help="Directory of YAML metric definitions.")
