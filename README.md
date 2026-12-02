@@ -38,6 +38,8 @@ The first command uses Git to apply each checked-in patch to a fresh copy of the
 
 For the checked-in patches, the verifier can run directly on your machine. Use `python examples/pagination-v1/verify.py --isolated` to run candidate code in Docker. The container receives a read-only mount of the candidate directory and has no network access. The host verifier checks the returned values against its expected results. CI checks that both execution modes reproduce the saved capture.
 
+The [coding workflow demo](docs/coding-workflow-demo.md) follows the first attempt through a review finding, a replacement patch, and independent verification.
+
 ## Compare runs with and without a coding-agent skill
 
 1. Pin the task prompt, starting commit, model and settings, available tools, and independent verifier. Record the skill version you want to evaluate.
