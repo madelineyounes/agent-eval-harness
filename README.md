@@ -53,6 +53,8 @@ python -m agent_eval compare artifacts/without-skill.json artifacts/with-skill.j
 
 The command prints a JSON comparison. Exit code `0` means both suites completed. Check `suite_status` and the paired metrics for failed checks. Exit code `2` indicates mismatched inputs or an evaluation error. Repeat across several tasks before drawing conclusions about the skill.
 
+The [verified coding skill pilot](examples/skill-pilot-v1) includes replayable results from two repositories.
+
 ## Metrics
 
 Edit metric definitions under [metrics/](metrics). `--list-metrics` shows the ID, type, and supported modes. The [metric YAML guide](docs/metric-yaml.md) explains deterministic defaults and judge settings.
