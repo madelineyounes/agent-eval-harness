@@ -183,3 +183,5 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: .5rem; back
   .track { grid-column: 1 / -1; margin-block: .25rem; }
   .scale { display: block; }
 }
+
+.metrics :is(th, td):last-child { text-align: left; white-space: normal; }

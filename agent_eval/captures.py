@@ -1,3 +1,18 @@
+def captured_agent_model(run):
+    if not isinstance(run, dict):
+        return None
+    explicit = run.get("agent_model")
+    if isinstance(explicit, str) and explicit.strip():
+        return explicit.strip()
+    trajectory = run.get("trajectory")
+    if run.get("runner") == "harbor" and isinstance(trajectory, dict):
+        agent = trajectory.get("agent")
+        model = agent.get("model_name") if isinstance(agent, dict) else None
+        if isinstance(model, str) and model.strip():
+            return model.strip()
+    return None
+
+
 def use_saved_runs(suite, report):
     if not isinstance(suite, dict) or not isinstance(suite.get("cases"), list):
         raise ValueError("Suite must contain cases to match saved runs")

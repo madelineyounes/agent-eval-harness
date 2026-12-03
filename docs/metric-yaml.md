@@ -40,3 +40,18 @@ python -m agent_eval --suite examples/judge-v1/suite.json --mode live --metric t
 ```
 
 The `trajectory-decisions` definition grades tool choice, recovery, and stopping. It is available for manual evaluation and rubric calibration. [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) · [Anthropic structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) · [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+
+## Identify the agent and judge
+
+The evaluator reads the assessed model from the captured run's `agent_model` field. Capture adapters should record the model identifier here and keep the agent runner name and version in their own fields. Harbor imports its default model from `agent.model_name` in the ATIF capture. [ATIF specification](https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md).
+
+Mix deterministic and judged metrics by selecting both. The example captures a synthetic agent model. Replace `JUDGE_MODEL` with a model available from your configured provider.
+
+```sh
+python -m agent_eval --suite examples/judge-v1/suite.json --mode live \
+  --metric loop-detection --metric trajectory-quality \
+  --judge-provider ollama --judge-model JUDGE_MODEL --report artifacts/mixed.json
+python -m agent_eval dashboard artifacts/mixed.json
+```
+
+The report records each metric's type and effective judge settings in `metric_metadata`. The dashboard shows the assessed model in suite evidence and the judge beside the corresponding metric. Captures without model metadata show **Model unavailable**.

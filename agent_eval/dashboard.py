@@ -7,6 +7,7 @@ from base64 import b64encode
 from html import escape
 from pathlib import Path
 
+from agent_eval.captures import captured_agent_model
 from agent_eval.history import DEFAULT_DATABASE, previous_reports, same_location, stored_report
 
 
@@ -14,8 +15,36 @@ RESULTS = {"pass": "Passed", "fail": "Failed", "error": "Error"}
 SUITE_COLUMNS = ("Suite", "Result", "Passed", "Failed", "Errors", "Completed")
 METRIC_COLUMNS = (
     "Suite", "Metric", "Change", "Pass rate", "Pass-rate delta", "Baseline pass rate",
-    "Scored cases (current / baseline)", "Mean score", "Case sample SD", "Mean delta",
+    "Scored cases (current / baseline)", "Mean score", "Case sample SD", "Mean delta", "Scoring",
 )
+
+
+def metric_records(report):
+    records = {metric: dict(entry) for metric, entry in report.get("metric_metadata", {}).items()}
+    for metric in report.get("selected_metrics", []):
+        records.setdefault(metric, {})
+    for case in report.get("cases", []):
+        for metric, result in case["metrics"].items():
+            entry = records.setdefault(metric, {})
+            for key in ("type", "version"):
+                if result.get("metric_" + key):
+                    entry.setdefault(key, result["metric_" + key])
+            if entry.get("type") == "llm-judge":
+                entry.setdefault("judge", {key: result[key] for key in ("provider", "model", "threshold", "rubric_version")
+                                           if key in result})
+    return records
+
+
+def metric_type_label(entry):
+    return {"deterministic": "Deterministic", "llm-judge": "LLM judge"}.get(entry.get("type"), "Type unavailable")
+
+
+def scoring_label(entry):
+    label = metric_type_label(entry)
+    if entry.get("type") == "llm-judge":
+        info = entry.get("judge", {})
+        label += f": {info.get('provider') or 'Provider unavailable'} / {info.get('model') or 'Model unavailable'}"
+    return label
 
 
 def comparison_data(report):
@@ -42,8 +71,9 @@ def display_rate(counts):
     return f"{rate:.1%} ({counts['pass']}/{counts['pass'] + counts['fail']})"
 
 
-def metric_rows(suite, current, baseline, missing_label):
-    for metric, result in current.items():
+def metric_rows(suite, current, baseline, missing_label, records):
+    for metric in dict.fromkeys([*current, *records]):
+        result = current.get(metric, {"counts": {}, "cases": {}})
         prior = baseline.get(metric)
         change, pass_delta, mean_delta = missing_label, None, None
         if prior is not None:
@@ -56,7 +86,7 @@ def metric_rows(suite, current, baseline, missing_label):
             display_rate(prior.get("counts", {})) if prior else "—",
             f"{scored} / {prior_scored if prior_scored is not None else '—'}",
             format_score(result.get("mean_score")), format_score(result.get("score_stddev")),
-            format_score(mean_delta, "+.3f"),
+            format_score(mean_delta, "+.3f"), scoring_label(records.get(metric, {})),
         )
 
 
@@ -117,6 +147,15 @@ def html_table(columns, rows, highlight=None, label="Results"):
             f'<table><thead><tr>{header}</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
 
 
+def model_details(cases):
+    models = [(case["id"], captured_agent_model(case.get("run")) or "Model unavailable") for case in cases]
+    distinct = {model for _, model in models}
+    if len(distinct) <= 1:
+        return f"<p>Assessed agent model: {escape(next(iter(distinct), 'Model unavailable'))}</p>"
+    table = html_table(("Case", "Assessed agent model"), models, label="Assessed agent models")
+    return f"<details><summary>Assessed agent models by case</summary>{table}</details>"
+
+
 def details(name, report, previous, archive_note=None):
     if report is None:
         return ""
@@ -156,7 +195,9 @@ def details(name, report, previous, archive_note=None):
         data = escape(json.dumps(summary, indent=2))
         evidence.append(f"<details><summary>Groups, telemetry and confidence intervals</summary><pre>{data}</pre></details>")
     reason = f"<p class=\"run-error\">{escape(report['reason'])}</p>" if "reason" in report else ""
-    return f'<article class="evidence-suite"><h3>{escape(name)}</h3><p>{escape(comparison)}</p>{reason}{"".join(evidence)}</article>'
+    models = model_details(report.get("cases", []))
+    return (f'<article class="evidence-suite"><h3>{escape(name)}</h3>'
+            f'<p>{escape(comparison)}</p>{models}{reason}{"".join(evidence)}</article>')
 
 
 def dashboard_command(argv):
@@ -199,7 +240,7 @@ def dashboard_command(argv):
             if args.base_revision or archive:
                 key = report.get("evaluation", {}).get("comparison_key")
                 baseline, note, label = archive_comparison(archive, name, key, args.base_revision)
-            metrics.extend(metric_rows(name, comparison_data(report), baseline, label))
+            metrics.extend(metric_rows(name, comparison_data(report), baseline, label, metric_records(report)))
             sections.append(details(name, report, previous, note))
 
         args.html.parent.mkdir(parents=True, exist_ok=True)
