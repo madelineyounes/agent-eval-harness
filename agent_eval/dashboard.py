@@ -222,16 +222,36 @@ def load_archive(path, revision):
     return archive
 
 
-def archive_comparison(archive, suite, key, revision):
+def archived_metrics(archive, suite, key):
     baseline = archive.get("suites", {}).get(suite)
+    if not baseline or baseline.get("status") not in ("pass", "fail") or not baseline.get("metrics"):
+        return {}, "No baseline"
+    if not key or key != baseline.get("comparison_key"):
+        return {}, "Incompatible baseline"
+    return baseline["metrics"], "No baseline"
+
+
+def compare_archive_suites(suites, archive):
+    comparisons = {}
+    for suite, current in suites.items():
+        baseline, label = archived_metrics(archive, suite, current.get("comparison_key"))
+        comparisons[suite] = {
+            metric: metric_change(result, {}, baseline[metric]) if metric in baseline else (label, None, None)
+            for metric, result in current.get("metrics", {}).items()
+        }
+    return comparisons
+
+
+def archive_comparison(archive, suite, key, revision):
     provenance = archive.get("workflow_run", {})
     revision = revision or provenance.get("head_sha", "unknown commit")
-    if not baseline or baseline.get("status") not in ("pass", "fail") or not baseline.get("metrics"):
-        return {}, f"No archived baseline for {revision}.", "No baseline"
-    if not key or key != baseline.get("comparison_key"):
-        return {}, f"Archived baseline {revision} has different evaluation inputs.", "Incompatible baseline"
+    baseline, label = archived_metrics(archive, suite, key)
+    if label == "Incompatible baseline":
+        return {}, f"Archived baseline {revision} has different evaluation inputs.", label
+    if not baseline:
+        return {}, f"No archived baseline for {revision}.", label
     note = f"GitHub baseline {revision}, workflow run {provenance['id']}, attempt {provenance['attempt']}."
-    return baseline["metrics"], note, "No baseline"
+    return baseline, note, label
 
 
 def outcome_chart(suites):

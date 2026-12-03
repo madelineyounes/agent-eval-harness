@@ -68,3 +68,27 @@ jobs:
             const { archiveResults } = require('./scripts/archive_eval.cjs');
             const path = await archiveResults(github, context, JSON.parse(process.env.EVAL_SUMMARY));
             await core.summary.addRaw('Archived to `eval-history:' + path + '`.').write();
+
+  comment:
+    needs: [summarize, publish]
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: eval-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/github-script@v8
+        env:
+          EVAL_SUMMARY: ${{ needs.summarize.outputs.suites }}
+        with:
+          script: |
+            const { publishPullRequestResults } = require('./scripts/comment_eval.cjs');
+            await publishPullRequestResults(github, context, JSON.parse(process.env.EVAL_SUMMARY));

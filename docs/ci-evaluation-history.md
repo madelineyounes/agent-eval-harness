@@ -19,3 +19,9 @@ gh api -H 'Accept: application/vnd.github.raw+json' \
 ```
 
 PR checks run with read-only repository access. A second read-only job checks out the publisher code from the default branch and extracts allowed fields from the reports. Only the final publishing job can write to the Git history branch. Full traces, responses, and raw case evidence stay in the evaluation report artifacts. Missing, invalid, or non-synthetic reports remain visible in the archive as missing or unavailable suites.
+
+## Read results on a pull request
+
+The publisher maintains one evaluation comment per PR. It shows the suite outcomes, available baseline deltas, and links to the Actions run and report artifact. The publisher uses the same comparison rules as the dashboard. A rerun updates the comment, and results for an older attempt or superseded commit leave the newer result in place.
+
+The comment job checks out the default-branch publisher and receives pull-request write access. The evaluator and report summarizer retain read-only access.
