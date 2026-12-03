@@ -9,8 +9,8 @@ from agent_eval.docs_adapter import capture_docs
 from agent_eval.goldens import SPLITS, draft, draft_document, load_dataset, promote, read, write_proposal
 from agent_eval.harbor_import import import_trial
 from agent_eval.judge_providers import PROVIDERS, make_judge
-from agent_eval.metric_config import DEFAULT_DIRECTORY, EVALUATORS, JudgeMetric, load_metrics
-from agent_eval.metrics import trajectory_quality
+from agent_eval.metric_config import DEFAULT_DIRECTORY, EVALUATORS, DeterministicMetric, JudgeMetric, load_metrics
+from agent_eval.metrics import code_regret, trajectory_quality
 from agent_eval.operations import tool_call_count
 from agent_eval.reporting import GROUPS, summarize
 
@@ -95,6 +95,10 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             if EXIT_CODES[result["status"]] > EXIT_CODES[report["status"]]:
                 report["status"] = result["status"]
     report["summary"] = summarize(report["cases"], report["selected_metrics"], suite.get("sampling"))
+    for metric in report["selected_metrics"]:
+        definition = definitions[metric]
+        if isinstance(definition, DeterministicMetric) and definition.evaluator == "code-regret":
+            report["summary"]["metrics"][metric]["overall"]["code_regret"] = code_regret.summarize(report["cases"], metric)
 
 
 def golden_command(command, argv):
