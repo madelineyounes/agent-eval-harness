@@ -41,6 +41,9 @@ class DashboardTests(unittest.TestCase):
                 records = json.loads(run("history", "list", "--history-db", database))
                 run("dashboard", "--run-id", records[0]["id"], "--history-db", database, "--html", output)
                 page = output.read_text(encoding="utf-8")
+                self.assertIn("<title>Pomona | Evaluation results</title>", page)
+                self.assertIn('<p class="wordmark">', page)
+                self.assertNotIn("<link", page)
                 if expected == 0:
                     self.assertIn("No earlier compatible run", page)
                 else:

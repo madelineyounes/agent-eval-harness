@@ -300,13 +300,16 @@ def html_page(suites, metrics, sections):
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Evaluation results</title>
+  <title>Pomona | Evaluation results</title>
   <style>{styles}</style>
 </head>
 <body>
 <header class="masthead">
   <div class="layout">
-    <nav aria-label="Report sections">{links}</nav>
+    <div class="brand-bar">
+      <p class="wordmark"><span class="brand-mark" aria-hidden="true"></span>Pomona</p>
+      <nav aria-label="Report sections">{links}</nav>
+    </div>
     <h1>Evaluation results</h1>
     <dl class="overview">
       <div><dt>Suites passed</dt><dd>{passed}<small> / {len(suites)}</small></dd></div>
