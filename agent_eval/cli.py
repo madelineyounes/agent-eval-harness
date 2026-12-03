@@ -43,9 +43,10 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             raise ValueError(f"Metric {metric!r} requires --mode live")
 
     report["selected_metrics"] = list(dict.fromkeys(metrics))
-    judges = {}
+    metadata = report["metric_metadata"] = {}
     for metric in report["selected_metrics"]:
         definition = definitions[metric]
+        metadata[metric] = {"type": definition.type, "version": definition.version}
         if isinstance(definition, JudgeMetric):
             provider = judge_provider if judge_provider is not None else definition.provider
             if provider != definition.provider and not judge_model:
@@ -54,8 +55,16 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             threshold = judge_threshold if judge_threshold is not None else definition.threshold
             if not isinstance(model, str) or not model.strip() or not 0 <= threshold <= 1:
                 raise ValueError("Judge requires a model and threshold between 0 and 1")
-            scorer = judge if judge is not None else make_judge(provider, model, definition.rubric)
-            judges[metric] = (scorer, model, threshold, provider)
+            metadata[metric]["judge"] = {
+                "provider": provider, "model": model, "threshold": threshold,
+                "rubric_version": definition.rubric_version, "repeats": repeats,
+            }
+    judges = {}
+    for metric, entry in metadata.items():
+        if info := entry.get("judge"):
+            judges[metric] = judge if judge is not None else make_judge(
+                info["provider"], info["model"], definitions[metric].rubric
+            )
     if "dataset_version" in suite:
         report["dataset_version"] = suite["dataset_version"]
     if suite.get("source") in ("real", "synthetic"):
@@ -86,17 +95,20 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
         report["cases"].append(case_result)
         for metric in report["selected_metrics"]:
             definition = definitions[metric]
+            judge_info = metadata[metric].get("judge")
             try:
                 if run.get("execution_error"):
                     raise ValueError("Captured run contains an execution error")
-                if isinstance(definition, JudgeMetric):
-                    scorer, model, threshold, provider = judges[metric]
-                    result = trajectory_quality.evaluate(run, scorer, model, threshold, repeats, definition.rubric_version)
-                    result["provider"] = provider
+                if judge_info:
+                    result = trajectory_quality.evaluate(
+                        run, judges[metric], judge_info["model"], judge_info["threshold"], repeats, definition.rubric_version
+                    )
                 else:
                     result = EVALUATORS[definition.evaluator]({**definition.expected, **expected}, run)
             except ValueError as error:
                 result = {"status": "error", "reason": str(error)}
+            if judge_info:
+                result.update(provider=judge_info["provider"], model=judge_info["model"])
             results[metric] = {**result, "metric_type": definition.type, "metric_version": definition.version}
             if EXIT_CODES[result["status"]] > EXIT_CODES[report["status"]]:
                 report["status"] = result["status"]
@@ -107,10 +119,10 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             report["summary"]["metrics"][metric]["overall"]["code_regret"] = code_regret.summarize(report["cases"], metric)
     if "evaluation" in report and report["status"] != "error":
         settings = {metric: asdict(definitions[metric]) for metric in report["selected_metrics"]}
-        for metric, (_, model, threshold, provider) in judges.items():
-            settings[metric].update(model=model, threshold=threshold, provider=provider, repeats=repeats)
-        metadata = report["evaluation"]
-        metadata["comparison_key"] = comparison_key(suite, settings, mode, metadata["split"], metadata.get("adapter"))
+        for metric in judges:
+            settings[metric].update(metadata[metric]["judge"])
+        evaluation = report["evaluation"]
+        evaluation["comparison_key"] = comparison_key(suite, settings, mode, evaluation["split"], evaluation.get("adapter"))
 
 
 def golden_command(command, argv):
