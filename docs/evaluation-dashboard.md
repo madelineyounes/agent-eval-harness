@@ -16,6 +16,12 @@ Replace `RUN_ID` with an ID from the list. Repeat `--run-id` to display more run
 
 Open `artifacts/dashboard.html`. The dashboard compares with the latest earlier complete run with the same evaluation inputs. It lists prior compatible runs under the suite evidence. The pass-rate columns show the number of passing cases and the number of completed cases. The scored-case column shows the sample sizes for the current and baseline means. Per-case judge repeats and suite confidence intervals are available in their own evidence panels.
 
+## Look up a metric
+
+Open **Metric catalog** or select a metric name from the results table. The catalog shows the description and evidence rules saved with the run. Select a judge metric to read its rubric summary and effective judge settings. Older reports whose definitions are unavailable still show the metric ID and any recorded version and type.
+
+Use the Left and Right Arrow keys to move between Results and Metric catalog. The catalog and its links work in a standalone HTML file.
+
 ## Compare with GitHub Actions
 
 Open the `dashboard.html` file in the PR workflow's `replay-reports-ATTEMPT` artifact. The workflow uses the archived summaries for the exact PR base commit when a complete baseline is available. The dashboard identifies missing, incompatible, and incomplete comparisons.

@@ -71,18 +71,7 @@ The [verified coding skill pilot](examples/skill-pilot-v1) includes replayable r
 
 Edit metric definitions under [metrics/](metrics). `--list-metrics` shows the ID, type, and supported modes. The [metric YAML guide](docs/metric-yaml.md) explains deterministic defaults and judge settings.
 
-| Metric | What it checks |
-| --- | --- |
-| `review-findings` | Counts matched, unexpected, missed, and duplicate findings. Reports precision and recall when their denominators are nonzero. |
-| `code-regret` | Reports the share of reviewed merges that introduced a merge-blocking defect. See the [offline example](examples/code-regret-v1). |
-| `patch-verification` | Checks captured verifier results for both required fixes and existing behavior. |
-| `completion-claim` | Checks whether a claim of completion has passing verifier evidence. |
-| `change-scope` | Checks recorded changed paths against the case's allowlist. |
-| `verifier-integrity` | Compares SHA-256 hashes for the case's protected verifier files. |
-| `execution-budget` | Compares observed token, call, retry, and time counts with case-specific limits. |
-| `loop-detection` | Checks consecutive identical tool calls and results against the allowed retry count. |
-| `tool-call-contract` | Checks required tool calls and arguments, order when requested, and forbidden tool names. |
-| `response-expectations` | Checks that a response contains the expected phrases. |
+Open the dashboard's **Metric catalog** tab to see what each reported metric measures, which evidence it uses, and how it handles a missing capture. Try the [code-regret example](examples/code-regret-v1) for a deterministic metric with an explicit unknown verdict.
 
 Review findings use curated keys with a file path, symbol, and issue ID. Review free-text findings and map them to keys before replay. A suite declares default metrics. Repeat `--metric` to replace the defaults with your selection. Exit codes are `0` for pass, `1` for failed metrics, and `2` for invalid inputs or execution errors.
 

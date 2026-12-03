@@ -185,3 +185,16 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: .5rem; back
 }
 
 .metrics :is(th, td):last-child { text-align: left; white-space: normal; }
+
+.report-tabs { margin: 0 0 1rem; border-bottom: 1px solid var(--line); gap: .5rem; }
+.report-tabs a { border-radius: 0; border-bottom: 2px solid transparent; }
+.report-tabs a[aria-selected="true"] { border-color: var(--clay, var(--accent)); color: var(--ink); font-weight: 700; }
+.catalog-entry + .catalog-entry { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.catalog-entry { scroll-margin-top: 1rem; }
+.catalog-meta { margin: .375rem 0; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+.catalog-definition { margin: .75rem 0; }
+.catalog-definition dt { color: var(--muted); font-size: .8125rem; font-weight: 650; }
+.catalog-definition dd { margin: .125rem 0 .5rem; overflow-wrap: anywhere; }
+.catalog-judge > summary { font-weight: 650; }
+.catalog-judge dl { padding-inline: .8rem; }
+.metric-link { color: inherit; text-underline-offset: .2em; }

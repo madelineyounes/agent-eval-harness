@@ -2,3 +2,10 @@ id: code-regret
 type: deterministic
 version: "1"
 evaluator: code-regret
+documentation:
+  name: Code regret
+  description: Measures how often a reviewed merge introduced a defect that should have blocked it.
+  evidence: The merge commit, evidence cutoff, and a reviewed verdict with evidence references.
+  pass: The reviewed merge is clear of a merge-blocking defect by the cutoff.
+  fail: Reviewed evidence confirms a merge-blocking defect.
+  missing_evidence: An unknown verdict is reported as an error and excluded from the regret rate.

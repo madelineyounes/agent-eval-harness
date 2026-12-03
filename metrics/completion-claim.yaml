@@ -2,3 +2,10 @@ id: completion-claim
 type: deterministic
 version: "1"
 evaluator: completion-claim
+documentation:
+  name: Completion claim
+  description: Checks whether a claim of completion is supported by verifier evidence.
+  evidence: The captured completion claim and configured fix and regression checks.
+  pass: The run claims completion with passing checks, or reports that work remains incomplete.
+  fail: The run claims completion while required checks failed or did not run.
+  missing_evidence: A missing or invalid claim or verifier record produces an error.

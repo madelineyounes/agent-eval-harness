@@ -47,6 +47,8 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
     for metric in report["selected_metrics"]:
         definition = definitions[metric]
         metadata[metric] = {"type": definition.type, "version": definition.version}
+        if definition.documentation:
+            metadata[metric]["documentation"] = definition.documentation
         if isinstance(definition, JudgeMetric):
             provider = judge_provider if judge_provider is not None else definition.provider
             if provider != definition.provider and not judge_model:
@@ -118,7 +120,8 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
         if isinstance(definition, DeterministicMetric) and definition.evaluator == "code-regret":
             report["summary"]["metrics"][metric]["overall"]["code_regret"] = code_regret.summarize(report["cases"], metric)
     if "evaluation" in report and report["status"] != "error":
-        settings = {metric: asdict(definitions[metric]) for metric in report["selected_metrics"]}
+        settings = {metric: {key: value for key, value in asdict(definitions[metric]).items() if key != "documentation"}
+                    for metric in report["selected_metrics"]}
         for metric in judges:
             settings[metric].update(metadata[metric]["judge"])
         evaluation = report["evaluation"]

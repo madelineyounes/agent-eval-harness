@@ -2,3 +2,10 @@ id: review-findings
 type: deterministic
 version: "1"
 evaluator: review-findings
+documentation:
+  name: Review findings
+  description: Compares an agent's reported findings with the reviewed findings for the case.
+  evidence: Expected and reported finding keys that contain a file path, symbol, and issue ID.
+  pass: The finding keys match exactly.
+  fail: The review missed a finding, added an unexpected finding, or repeated a finding.
+  missing_evidence: Missing or malformed finding lists produce an error.
