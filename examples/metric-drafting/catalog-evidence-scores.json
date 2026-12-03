@@ -1,0 +1,37 @@
+{
+  "metric_id": "catalog-evidence-judge",
+  "metric_version": "draft-v1",
+  "rubric_version": "catalog-evidence-v1",
+  "label_source": "synthetic",
+  "label_provenance": "Handwritten labels and example scores for the metric-drafting walkthrough.",
+  "cases": [
+    {
+      "id": "supported-availability",
+      "split": "development",
+      "scenario_family": "warehouse-lookup",
+      "label": "pass",
+      "score": 1
+    },
+    {
+      "id": "contradicted-warehouse",
+      "split": "development",
+      "scenario_family": "warehouse-lookup",
+      "label": "fail",
+      "score": 0
+    },
+    {
+      "id": "unsupported-restock-date",
+      "split": "held-out",
+      "scenario_family": "back-order",
+      "label": "fail",
+      "score": 0.5
+    },
+    {
+      "id": "two-records-support-answer",
+      "split": "held-out",
+      "scenario_family": "catalog-plus-pickup",
+      "label": "pass",
+      "score": 0.75
+    }
+  ]
+}

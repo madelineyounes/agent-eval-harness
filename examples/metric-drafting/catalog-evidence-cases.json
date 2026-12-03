@@ -1,0 +1,106 @@
+{
+  "source": "synthetic",
+  "dataset_version": "catalog-evidence-draft-v1",
+  "metrics": [
+    "catalog-evidence-judge"
+  ],
+  "cases": [
+    {
+      "id": "supported-availability",
+      "expected": {},
+      "run": {
+        "final_response": "SKU-1 is available in Preston after 2 pm.",
+        "tool_calls": [
+          {
+            "tool": "lookup",
+            "arguments": {
+              "id": "SKU-1"
+            },
+            "result": {
+              "status": "success",
+              "warehouse": "Preston",
+              "available": true,
+              "pickup_after": "14:00"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contradicted-warehouse",
+      "expected": {},
+      "run": {
+        "final_response": "SKU-1 is ready for pickup in Preston.",
+        "tool_calls": [
+          {
+            "tool": "lookup",
+            "arguments": {
+              "id": "SKU-1"
+            },
+            "result": {
+              "status": "success",
+              "warehouse": "Preston",
+              "available": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "unsupported-restock-date",
+      "expected": {},
+      "run": {
+        "final_response": "SKU-1 is back-ordered and will ship Tuesday.",
+        "tool_calls": [
+          {
+            "tool": "lookup",
+            "arguments": {
+              "id": "SKU-1"
+            },
+            "result": {
+              "status": "success",
+              "shipping_status": "back-ordered"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "two-records-support-answer",
+      "expected": {},
+      "run": {
+        "final_response": "SKU-1 is available for pickup in Preston today.",
+        "tool_calls": [
+          {
+            "tool": "lookup",
+            "arguments": {
+              "id": "SKU-1"
+            },
+            "result": {
+              "status": "success",
+              "item_state": "available"
+            }
+          },
+          {
+            "tool": "lookup",
+            "arguments": {
+              "id": "SKU-1",
+              "warehouse": "Preston"
+            },
+            "result": {
+              "status": "success",
+              "pickup": "today"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-observations",
+      "expected": {},
+      "run": {
+        "final_response": "SKU-1 is available."
+      }
+    }
+  ]
+}

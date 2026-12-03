@@ -1,5 +1,13 @@
 # Draft and calibrate a metric
 
+## Start with the Pomona drafting skill
+
+Open the Pomona checkout in Codex CLI or its IDE extension and invoke `$pomona-draft-metric` with a one-sentence goal. For example, use `$pomona-draft-metric Check that an agent looks up the requested item.` The skill asks for missing evidence and scoring details before staging a draft. [Codex skill invocation](https://learn.chatgpt.com/docs/build-skills).
+
+See [two worked proposals](../examples/metric-drafting/) for a deterministic rule and a judge rubric.
+
+## Generate a starter draft
+
 Describe an observable behavior and name the tool involved. Generate editable `deterministic.yaml` and `judge.yaml` definitions, a Python evaluator stub, and failing tests in a staging directory.
 
 ```sh
