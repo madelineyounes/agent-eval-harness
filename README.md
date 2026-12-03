@@ -1,6 +1,6 @@
-# Agent eval harness
+# Pomona
 
-Replay captured PR reviews and coding-agent runs with selectable YAML metrics. The first examples use synthetic JSON fixtures. Use Python 3.12 or later and install the YAML parser from a checkout. Replay works offline after setup.
+Pomona is an evaluation harness for coding agents and PR reviews. Replay captured runs with selectable YAML metrics. The first examples use synthetic JSON fixtures. Use Python 3.12 or later and install the YAML parser from a checkout. Replay works offline after setup.
 
 Download the v0.1.0 source and the passing and deliberately failing replay reports from the [first runnable release](https://github.com/madelineyounes/agent-eval-harness/releases/tag/v0.1.0).
 
@@ -27,7 +27,7 @@ Evaluations record their results in SQLite. Use `--report PATH` to also write a 
 
 ## Evaluation dashboard
 
-Open an offline HTML dashboard from an SQLite run or saved JSON. See [open an evaluation dashboard](docs/evaluation-dashboard.md).
+Open an offline HTML dashboard from an SQLite run or saved JSON. See [open an evaluation dashboard](docs/evaluation-dashboard.md). [Preview the Pomona design](docs/pomona-brand.md).
 
 ## GitHub Actions history
 
