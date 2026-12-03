@@ -2,6 +2,12 @@
 
 Pomona is an evaluation harness for coding agents and PR reviews. Replay captured runs with selectable YAML metrics. The first examples use synthetic JSON fixtures. Use Python 3.12 or later and install the YAML parser from a checkout. Replay works offline after setup.
 
+## Why Pomona?
+
+Pomona takes its name from the Roman goddess of fruit and orchards. Her pruning knife inspired the dashboard mark. The name fits a tool that helps reviewers use captured evidence to spot regressions, preserve behavior that works, and select reviewed examples for golden datasets. [The myth and artwork behind the name](docs/pomona-brand.md)
+
+## Quick start
+
 Download the v0.1.0 source and the passing and deliberately failing replay reports from the [first runnable release](https://github.com/madelineyounes/agent-eval-harness/releases/tag/v0.1.0).
 
 ```sh
