@@ -54,7 +54,7 @@ class DashboardTests(unittest.TestCase):
                     self.assertIn("Recent comparable runs", page)
                     self.assertIn("&lt;script&gt;case&lt;/script&gt;", page)
                     self.assertNotIn("<script>case</script>", page)
-                    self.assertEqual(page.count("<script>"), 1)
+                    self.assertEqual(page.count("<script>"), 2)
 
     def test_uses_a_durable_ci_archive_and_names_incompatible_and_missing_suites(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -4,6 +4,7 @@ import re
 import sqlite3
 import sys
 from base64 import b64encode
+from dataclasses import dataclass
 from html import escape
 from pathlib import Path
 
@@ -17,6 +18,22 @@ METRIC_COLUMNS = (
     "Suite", "Metric", "Change", "Pass rate", "Pass-rate delta", "Baseline pass rate",
     "Scored cases (current / baseline)", "Mean score", "Case sample SD", "Mean delta", "Scoring",
 )
+
+
+@dataclass(frozen=True)
+class MetricLink:
+    name: str
+    target: str
+
+
+def catalog_links(records, catalog):
+    links = {}
+    for metric, entry in records.items():
+        key = json.dumps((metric, entry), sort_keys=True)
+        if key not in catalog:
+            catalog[key] = (MetricLink(metric, f"metric-card-{len(catalog) + 1}"), entry)
+        links[metric] = catalog[key][0]
+    return links
 
 
 def metric_records(report):
@@ -71,7 +88,7 @@ def display_rate(counts):
     return f"{rate:.1%} ({counts['pass']}/{counts['pass'] + counts['fail']})"
 
 
-def metric_rows(suite, current, baseline, missing_label, records):
+def metric_rows(suite, current, baseline, missing_label, records, links):
     for metric in dict.fromkeys([*current, *records]):
         result = current.get(metric, {"counts": {}, "cases": {}})
         prior = baseline.get(metric)
@@ -81,7 +98,7 @@ def metric_rows(suite, current, baseline, missing_label, records):
         scored = result.get("score_count", "—")
         prior_scored = prior.get("score_count") if prior else None
         yield (
-            suite, metric, change, display_rate(result["counts"]),
+            suite, links[metric], change, display_rate(result["counts"]),
             f"{pass_delta * 100:+.1f} pp" if pass_delta is not None else "—",
             display_rate(prior.get("counts", {})) if prior else "—",
             f"{scored} / {prior_scored if prior_scored is not None else '—'}",
@@ -138,7 +155,10 @@ def html_table(columns, rows, highlight=None, label="Results"):
     for row in rows:
         cells = []
         for index, cell in enumerate(row):
-            value = escape(str(cell))
+            if isinstance(cell, MetricLink):
+                value = f'<a class="metric-link" href="#{cell.target}">{escape(cell.name)}</a>'
+            else:
+                value = escape(str(cell))
             if index == highlight:
                 value = f'<strong class="status {value.lower().replace(" ", "-")}">{value}</strong>'
             cells.append(f"<td>{value}</td>")
@@ -214,7 +234,7 @@ def dashboard_command(argv):
     if args.base_revision and not re.fullmatch(r"[0-9a-f]{40}", args.base_revision):
         parser.error("--base-revision requires a full Git commit SHA")
 
-    suites, metrics, sections = [], [], []
+    suites, metrics, sections, catalog = [], [], [], {}
     try:
         inputs = [*args.reports, args.history_db]
         if args.baseline_archive:
@@ -240,11 +260,15 @@ def dashboard_command(argv):
             if args.base_revision or archive:
                 key = report.get("evaluation", {}).get("comparison_key")
                 baseline, note, label = archive_comparison(archive, name, key, args.base_revision)
-            metrics.extend(metric_rows(name, comparison_data(report), baseline, label, metric_records(report)))
+            current, records = comparison_data(report), metric_records(report)
+            for metric in current:
+                records.setdefault(metric, {})
+            links = catalog_links(records, catalog)
+            metrics.extend(metric_rows(name, current, baseline, label, records, links))
             sections.append(details(name, report, previous, note))
 
         args.html.parent.mkdir(parents=True, exist_ok=True)
-        args.html.write_text(html_page(suites, metrics, sections), encoding="utf-8")
+        args.html.write_text(html_page(suites, metrics, sections, catalog), encoding="utf-8")
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
         print(f"Could not render dashboard: {error}", file=sys.stderr)
         return 2
@@ -317,7 +341,7 @@ def change_chart(metrics):
     for suite, metric, label, delta in sorted(changes, key=lambda item: -abs(item[3])):
         kind = "gain" if delta > 0 else "loss" if delta < 0 else "zero"
         width = abs(delta) / scale * 50
-        rows.append(f'<li class="{kind}"><span class="chart-metric">{escape(metric)}<small>{escape(suite)}</small></span>'
+        rows.append(f'<li class="{kind}"><span class="chart-metric">{escape(metric.name)}<small>{escape(suite)}</small></span>'
                     f'<span class="track" aria-hidden="true"><span style="width:{width:.3f}%"></span></span>'
                     f'<strong>{escape(label)}</strong></li>')
     axis = f'<div aria-hidden="true" class="axis"><span>−{scale:g} pp</span><span>0</span><span>+{scale:g} pp</span></div>'
@@ -325,11 +349,37 @@ def change_chart(metrics):
             f'{"".join(rows)}</ul></figure>')
 
 
-def html_page(suites, metrics, sections):
+def definition_list(fields):
+    items = "".join(f"<dt>{label}</dt><dd>{escape(str(value))}</dd>" for label, value in fields if value is not None)
+    return f'<dl class="catalog-definition">{items}</dl>' if items else ""
+
+
+def catalog_entry(link, entry):
+    docs = entry.get("documentation") or {}
+    name = escape(str(docs.get("name") or link.name))
+    description = escape(str(docs.get("description") or "Description unavailable in this report."))
+    version = escape(str(entry.get("version") or "unavailable"))
+    definitions = definition_list([
+        ("Evidence", docs.get("evidence")), ("Pass", docs.get("pass")), ("Fail", docs.get("fail")),
+        ("Missing evidence", docs.get("missing_evidence")), ("Rubric summary", docs.get("rubric_summary")),
+    ])
+    judge = entry.get("judge") or {}
+    judge_description = definition_list([
+        ("Provider", judge.get("provider")), ("Model", judge.get("model")), ("Threshold", judge.get("threshold")),
+        ("Repeat count", judge.get("repeats")), ("Rubric version", judge.get("rubric_version")),
+    ])
+    settings = f'<details class="catalog-judge" open><summary>Judge settings</summary>{judge_description}</details>' if judge_description else ""
+    return (f'<article class="catalog-entry" id="{link.target}" tabindex="-1"><h3>{name}</h3>'
+            f'<p class="catalog-meta"><code>{escape(link.name)}</code> | Version {version} | {metric_type_label(entry)}</p>'
+            f"<p>{description}</p>{definitions}{settings}</article>")
+
+
+def html_page(suites, metrics, sections, catalog):
     assets = Path(__file__).parent
     styles = (assets / "dashboard.css").read_text(encoding="utf-8")
     grain = b64encode((assets / "dashboard_grain.png").read_bytes()).decode("ascii")
     theme = (assets / "dashboard_theme.js").read_text(encoding="utf-8")
+    catalog_script = (assets / "dashboard_catalog.js").read_text(encoding="utf-8")
     passed = sum(row[1] == "Passed" for row in suites)
     compared = any(row[2] in ("Regression", "Improvement", "Mixed", "Unchanged") for row in metrics)
     regressed = sum(row[2] in ("Regression", "Mixed") for row in metrics) if compared else "—"
@@ -340,6 +390,9 @@ def html_page(suites, metrics, sections):
         links += '<a href="#evidence">Evidence</a>'
         evidence = f'<section class="panel evidence" id="evidence"><h2>Suite evidence</h2>{evidence}</section>'
     metric_table = html_table(METRIC_COLUMNS, metrics, 2, "Metric results") if metrics else "<p>No metric results available.</p>"
+    definitions = "".join(catalog_entry(link, entry) for link, entry in catalog.values())
+    if not definitions:
+        definitions = "<p>No metrics were recorded for this report.</p>"
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -372,11 +425,19 @@ def html_page(suites, metrics, sections):
   </div>
 </header>
 <main class="layout content">
+  <nav class="report-tabs" aria-label="Evaluation views">
+    <a id="results-tab" href="#report-results">Results</a>
+    <a id="catalog-tab" href="#metric-catalog">Metric catalog</a>
+  </nav>
+  <div id="report-results">
   <section class="panel suites" id="suites"><h2>Suites</h2>{outcome_chart(suites)}
     {html_table(SUITE_COLUMNS, suites, 1, "Suite results")}</section>
   <section class="panel metrics" id="metrics"><h2>Metrics</h2>{change_chart(metrics)}{metric_table}</section>
   {evidence}
+  </div>
+  <section class="panel" id="metric-catalog"><h2>Metric catalog</h2>{definitions}</section>
 </main>
+<script>{catalog_script}</script>
 </body>
 </html>
 '''

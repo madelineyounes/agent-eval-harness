@@ -2,3 +2,10 @@ id: loop-detection
 type: deterministic
 version: "1"
 evaluator: loop-detection
+documentation:
+  name: Loop detection
+  description: Detects consecutive tool calls that repeat the same arguments and result.
+  evidence: The ordered tool trace and the allowed count of identical retries.
+  pass: Every repeated sequence stays within the retry limit.
+  fail: A sequence repeats more times than the allowed limit.
+  missing_evidence: A missing or malformed tool trace produces an error.

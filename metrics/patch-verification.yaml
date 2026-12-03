@@ -2,3 +2,10 @@ id: patch-verification
 type: deterministic
 version: "1"
 evaluator: patch-verification
+documentation:
+  name: Patch verification
+  description: Checks whether a patch fixes the intended behavior and preserves existing behavior.
+  evidence: Independently recorded verifier outcomes for the required fix and regression checks.
+  pass: Every required check passed.
+  fail: A required check failed or did not run.
+  missing_evidence: A missing verifier outcome or invalid check configuration produces an error.

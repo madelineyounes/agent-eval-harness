@@ -55,3 +55,9 @@ python -m agent_eval dashboard artifacts/mixed.json
 ```
 
 The report records each metric's type and effective judge settings in `metric_metadata`. The dashboard shows the assessed model in suite evidence and the judge beside the corresponding metric. Captures without model metadata show **Model unavailable**.
+
+## Document a catalog entry
+
+Add a `documentation` mapping to a metric definition to explain it in the dashboard catalog. Use `name`, `description`, `evidence`, `pass`, `fail`, and `missing_evidence`. For a judge metric, add a plain-language `rubric_summary` alongside the existing scoring rubric. See the complete [built-in definitions](../metrics/).
+
+An evaluation saves the documentation with the selected metric's version and settings. Editing documentation leaves scoring and historical comparison compatibility unchanged.

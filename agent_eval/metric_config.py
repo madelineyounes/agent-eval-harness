@@ -33,6 +33,7 @@ class DeterministicMetric:
     version: str
     evaluator: str
     expected: dict
+    documentation: dict[str, str] | None = None
     type = "deterministic"
     modes = ("replay", "live")
 
@@ -46,6 +47,7 @@ class JudgeMetric:
     threshold: float
     rubric_version: str
     rubric: str
+    documentation: dict[str, str] | None = None
     type = "llm-judge"
     modes = ("live",)
 
@@ -65,6 +67,17 @@ def required_text(data, key):
     return value
 
 
+def parse_documentation(data):
+    if data is None:
+        return None
+    fields = {"name", "description", "evidence", "pass", "fail", "missing_evidence", "rubric_summary"}
+    if not isinstance(data, dict) or data.keys() - fields:
+        raise ValueError("documentation must be a mapping with supported fields")
+    if any(not isinstance(value, str) or not value.strip() for value in data.values()):
+        raise ValueError("documentation fields must contain nonempty text")
+    return data
+
+
 def parse_metric(data):
     if not isinstance(data, dict):
         raise ValueError("Metric definition must be a YAML mapping")
@@ -72,7 +85,8 @@ def parse_metric(data):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", metric_id):
         raise ValueError(f"Invalid metric ID {metric_id!r}")
     version = required_text(data, "version")
-    common = {"id", "type", "version"}
+    common = {"id", "type", "version", "documentation"}
+    documentation = parse_documentation(data.get("documentation"))
     kind = data.get("type")
     if kind == "deterministic":
         if data.keys() - common - {"evaluator", "expected"}:
@@ -87,7 +101,7 @@ def parse_metric(data):
             json.dumps(expected, sort_keys=True, allow_nan=False)
         except (ValueError, TypeError) as error:
             raise ValueError("expected must contain JSON-compatible values") from error
-        return DeterministicMetric(metric_id, version, evaluator, expected)
+        return DeterministicMetric(metric_id, version, evaluator, expected, documentation)
     if kind == "llm-judge":
         if data.keys() - common - {"provider", "model", "threshold", "rubric_version", "rubric"}:
             raise ValueError("Unknown LLM judge metric field")
@@ -98,7 +112,7 @@ def parse_metric(data):
         if type(threshold) not in (int, float) or not 0 <= threshold <= 1:
             raise ValueError("threshold must be between 0 and 1")
         return JudgeMetric(metric_id, version, provider, required_text(data, "model"), threshold,
-                           required_text(data, "rubric_version"), required_text(data, "rubric"))
+                           required_text(data, "rubric_version"), required_text(data, "rubric"), documentation)
     raise ValueError("type must be deterministic or llm-judge")
 
 
