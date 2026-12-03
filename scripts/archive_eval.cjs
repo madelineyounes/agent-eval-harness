@@ -126,4 +126,24 @@ async function archiveResults(github, context, suites) {
   }
 }
 
-module.exports = { archiveResults, readReports, summarizeReports };
+async function findBaseline(github, repo, base) {
+  const { data } = await github.rest.actions.listWorkflowRuns({
+    ...repo, workflow_id: 'tests.yml', head_sha: base, status: 'completed', per_page: 20,
+  });
+  for (const run of data.workflow_runs) {
+    if (run.conclusion !== 'success' || !['push', 'workflow_dispatch'].includes(run.event)) continue;
+    try {
+      const { data: file } = await github.rest.repos.getContent({
+        ...repo, ref: HISTORY, path: 'runs/' + run.id + '/' + run.run_attempt + '.json',
+      });
+      const archive = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
+      if (archive.schema_version === 1 && archive.workflow_run?.head_sha === base
+          && Object.keys(SUITES).every((suite) => archive.suites?.[suite]?.status === 'pass')) return archive;
+    } catch (error) {
+      if (error.status !== 404) throw error;
+    }
+  }
+  return null;
+}
+
+module.exports = { archiveResults, findBaseline, readReports, summarizeReports };

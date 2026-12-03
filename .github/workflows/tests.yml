@@ -42,7 +42,7 @@ jobs:
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Test the history publisher
-        run: node --test tests/test_archive_eval.cjs
+        run: node --test tests/test_archive_eval.cjs tests/test_comment_eval.cjs
       - name: Replay review cases
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: python -m agent_eval --suite datasets/smoke/review.json --history-db artifacts/smoke-history.sqlite3 --report artifacts/review.json
@@ -64,24 +64,9 @@ jobs:
           script: |
             const { writeFileSync } = require('node:fs');
             const { join } = require('node:path');
-            const base = context.payload.pull_request.base.sha;
-            const { data } = await github.rest.actions.listWorkflowRuns({
-              ...context.repo, workflow_id: 'tests.yml', head_sha: base, status: 'completed', per_page: 20,
-            });
-            for (const run of data.workflow_runs) {
-              if (run.conclusion !== 'success' || !['push', 'workflow_dispatch'].includes(run.event)) continue;
-              try {
-                const { data: file } = await github.rest.repos.getContent({
-                  ...context.repo, ref: 'eval-history', path: 'runs/' + run.id + '/' + run.run_attempt + '.json',
-                });
-                const archive = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
-                if (!['review', 'coding', 'docs'].every((suite) => archive.suites?.[suite]?.status === 'pass')) continue;
-                writeFileSync(join(process.env.RUNNER_TEMP, 'eval-baseline.json'), JSON.stringify(archive));
-                break;
-              } catch (error) {
-                if (error.status !== 404) throw error;
-              }
-            }
+            const { findBaseline } = require('./scripts/archive_eval.cjs');
+            const baseline = await findBaseline(github, context.repo, context.payload.pull_request.base.sha);
+            if (baseline) writeFileSync(join(process.env.RUNNER_TEMP, 'eval-baseline.json'), JSON.stringify(baseline));
       - name: Render the evaluation dashboard
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         env:
