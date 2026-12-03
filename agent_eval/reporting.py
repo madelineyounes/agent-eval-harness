@@ -1,5 +1,6 @@
 from collections import Counter
-from statistics import mean
+from math import isfinite
+from statistics import mean, stdev
 
 from agent_eval.intervals import suite_interval
 from agent_eval.operations import summarize_operations
@@ -12,12 +13,18 @@ STATUSES = ("pass", "fail", "error")
 def rates(results):
     counts = Counter(result["status"] for result in results)
     completed = counts["pass"] + counts["fail"]
-    scores = [result["score"] for result in results if result["status"] != "error" and result.get("score") is not None]
+    scores = []
+    for result in results:
+        score = result.get("score")
+        if result["status"] != "error" and (type(score) is int or (type(score) is float and isfinite(score))):
+            scores.append(score)
     return {
         "counts": {status: counts[status] for status in STATUSES},
         "pass_rate": counts["pass"] / completed if completed else None,
         "completion_rate": completed / len(results) if results else None,
+        "score_count": len(scores),
         "mean_score": mean(scores) if scores else None,
+        "score_stddev": stdev(scores) if len(scores) > 1 else None,
     }
 
 

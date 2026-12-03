@@ -11,7 +11,7 @@ python -m pip install -r requirements.txt
 python -m scripts.benchmark_replay --repeats 7
 ```
 
-The benchmark prints JSON with the machine and interpreter, commands, median wall times, process memory peaks, and a cumulative CPU profile. It generates input and report files in a temporary directory.
+The benchmark disables SQLite history writes. The benchmark prints JSON with the machine and interpreter, commands, median wall times, process memory peaks, and a cumulative CPU profile. It generates input and report files in a temporary directory.
 
 - The three smoke suites use their checked-in metric selections and write a fresh JSON report on every run.
 - The large synthetic suite repeats the three documentation cases with unique case and run IDs. It has 2,000 cases, 50 tool calls per case, and about 11.9 MB of input. It runs `tool-call-contract` and `response-expectations`. Repeating cases gives a fixed workload with limited argument diversity.

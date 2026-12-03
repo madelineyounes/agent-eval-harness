@@ -66,7 +66,7 @@ def check_exit(exit_code):
 
 def run_cli(args):
     with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink):
-        check_exit(cli.main(args))
+        check_exit(cli.main(["--no-history", *args]))
 
 
 def process(command):
@@ -172,7 +172,7 @@ def benchmark(repeats, directory):
     }
     for name, suite in workloads.items():
         args = ["--suite", str(suite), "--report", str(report)]
-        command = ["-m", "agent_eval", *args]
+        command = ["-m", "agent_eval", "--no-history", *args]
         result["offline"][name] = {
             "command": ["python", *command],
             "median_cli_ms": measure(lambda: process(command), repeats),
