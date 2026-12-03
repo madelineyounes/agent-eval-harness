@@ -25,6 +25,10 @@ The demonstration exits with `1`. The captured agent claimed completion after a 
 
 Evaluations record their results in SQLite. Use `--report PATH` to also write a JSON report for replay or CI. See [query local evaluation history](docs/run-history.md) for SQL queries and import and export commands.
 
+## Evaluation dashboard
+
+Open an offline HTML dashboard from an SQLite run or saved JSON. See [open an evaluation dashboard](docs/evaluation-dashboard.md).
+
 ## GitHub Actions history
 
 GitHub Actions replays the synthetic smoke suites and publishes durable summaries on the `eval-history` branch. See [retrieve GitHub Actions evaluation history](docs/ci-evaluation-history.md) for the demo scenarios and download command.
