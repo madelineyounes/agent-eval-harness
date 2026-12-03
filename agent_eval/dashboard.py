@@ -3,6 +3,7 @@ import json
 import re
 import sqlite3
 import sys
+from base64 import b64encode
 from html import escape
 from pathlib import Path
 
@@ -284,7 +285,10 @@ def change_chart(metrics):
 
 
 def html_page(suites, metrics, sections):
-    styles = Path(__file__).with_name("dashboard.css").read_text(encoding="utf-8")
+    assets = Path(__file__).parent
+    styles = (assets / "dashboard.css").read_text(encoding="utf-8")
+    grain = b64encode((assets / "dashboard_grain.png").read_bytes()).decode("ascii")
+    theme = (assets / "dashboard_theme.js").read_text(encoding="utf-8")
     passed = sum(row[1] == "Passed" for row in suites)
     compared = any(row[2] in ("Regression", "Improvement", "Mixed", "Unchanged") for row in metrics)
     regressed = sum(row[2] in ("Regression", "Mixed") for row in metrics) if compared else "—"
@@ -301,7 +305,8 @@ def html_page(suites, metrics, sections):
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pomona | Evaluation results</title>
-  <style>{styles}</style>
+  <style>:root {{--paper-grain: url("data:image/png;base64,{grain}");}}{styles}</style>
+  <script>{theme}</script>
 </head>
 <body>
 <header class="masthead">
@@ -309,6 +314,13 @@ def html_page(suites, metrics, sections):
     <div class="brand-bar">
       <p class="wordmark"><span class="brand-mark" aria-hidden="true"></span>Pomona</p>
       <nav aria-label="Report sections">{links}</nav>
+      <label class="theme-control">Theme
+        <select id="dashboard-theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
     </div>
     <h1>Evaluation results</h1>
     <dl class="overview">

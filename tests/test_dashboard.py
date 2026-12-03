@@ -43,6 +43,8 @@ class DashboardTests(unittest.TestCase):
                 page = output.read_text(encoding="utf-8")
                 self.assertIn("<title>Pomona | Evaluation results</title>", page)
                 self.assertIn('<p class="wordmark">', page)
+                self.assertIn('id="dashboard-theme"', page)
+                self.assertIn("data:image/png;base64,", page)
                 self.assertNotIn("<link", page)
                 if expected == 0:
                     self.assertIn("No earlier compatible run", page)
@@ -51,7 +53,8 @@ class DashboardTests(unittest.TestCase):
                     self.assertIn("-50.0 pp", page)
                     self.assertIn("Recent comparable runs", page)
                     self.assertIn("&lt;script&gt;case&lt;/script&gt;", page)
-                    self.assertNotIn("<script>", page)
+                    self.assertNotIn("<script>case</script>", page)
+                    self.assertEqual(page.count("<script>"), 1)
 
     def test_uses_a_durable_ci_archive_and_names_incompatible_and_missing_suites(self):
         with tempfile.TemporaryDirectory() as directory:
