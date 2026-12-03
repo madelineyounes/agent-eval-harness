@@ -6,7 +6,7 @@ Pomona is an evaluation harness for coding agents and PR reviews. Replay capture
 
 Pomona is the Roman goddess of orchards. In Ovid's telling, she cuts back branches that have grown too far, slips new shoots into old wood, and brings water to the roots. She knows her trees by tending them. [Ovid's *Metamorphoses*, Book XIV](https://www.yorku.ca/pswarney/Texts/ovid-met-14.htm)
 
-We built Pomona to help us tend the garden of agents we care for. Replaying a run lets us see where an agent went astray and what it did well enough to keep. We prune the habits that get in the way and save examples of good work as golden cases, so we have something to come back to as the garden changes.
+I built Pomona to help me tend the garden of agents I care for. Replaying a run lets me see where an agent went astray and what it did well enough to keep. I prune the habits that get in the way and save examples of good work as golden cases, so I have something to come back to as the garden changes.
 
 ## Quick start
 
