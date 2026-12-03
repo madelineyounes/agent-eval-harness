@@ -7,6 +7,7 @@ from pathlib import Path
 
 from agent_eval.calibration import calibrate, draft_metric
 from agent_eval.captures import use_saved_runs
+from agent_eval.dashboard import dashboard_command
 from agent_eval.docs_adapter import capture_docs
 from agent_eval.goldens import SPLITS, draft, draft_document, load_dataset, promote, read, write_proposal
 from agent_eval.harbor_import import import_trial
@@ -283,6 +284,8 @@ def main(argv=None):
         return harbor_command(argv[1:])
     if argv and argv[0] == "compare":
         return compare_command(argv[1:])
+    if argv and argv[0] == "dashboard":
+        return dashboard_command(argv[1:])
     if argv and argv[0] == "history":
         return history_command(argv[1:])
     parser = argparse.ArgumentParser(description="Evaluate captured coding-agent and PR review runs.")

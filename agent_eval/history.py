@@ -88,6 +88,21 @@ def open_readonly(database):
     return sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)
 
 
+def previous_reports(database, report, limit=10):
+    metadata = report.get("evaluation", {})
+    key = metadata.get("comparison_key")
+    if not key or not database.is_file():
+        return []
+    with closing(open_readonly(database)) as connection:
+        rows = connection.execute("""
+            SELECT report_json FROM evaluation_runs
+            WHERE comparison_key = ? AND started_at < ?
+                AND json_extract(report_json, '$.status') IN ('pass', 'fail')
+            ORDER BY started_at DESC, id DESC LIMIT ?
+        """, (key, metadata["started_at"], limit)).fetchall()
+    return [json.loads(body) for body, in rows]
+
+
 def list_reports(database, limit):
     if not database.exists():
         return []

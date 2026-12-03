@@ -20,6 +20,9 @@ permissions:
 jobs:
   python:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -42,7 +45,7 @@ jobs:
         run: node --test tests/test_archive_eval.cjs
       - name: Replay review cases
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        run: python -m agent_eval --suite datasets/smoke/review.json --report artifacts/review.json
+        run: python -m agent_eval --suite datasets/smoke/review.json --history-db artifacts/smoke-history.sqlite3 --report artifacts/review.json
       - name: Replay coding cases
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         env:
@@ -50,16 +53,55 @@ jobs:
         run: |
           suite=datasets/smoke/coding.json
           if [[ "$SCENARIO" == fail ]]; then suite=datasets/demo/coding-failure.json; fi
-          python -m agent_eval --suite "$suite" --report artifacts/coding.json
+          python -m agent_eval --suite "$suite" --history-db artifacts/smoke-history.sqlite3 --report artifacts/coding.json
       - name: Replay documentation cases
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && inputs.scenario != 'partial' }}
-        run: python -m agent_eval --suite datasets/smoke/docs.json --report artifacts/docs.json
+        run: python -m agent_eval --suite datasets/smoke/docs.json --history-db artifacts/smoke-history.sqlite3 --report artifacts/docs.json
+      - name: Retrieve an archived base run
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && github.event_name == 'pull_request' }}
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { writeFileSync } = require('node:fs');
+            const { join } = require('node:path');
+            const base = context.payload.pull_request.base.sha;
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              ...context.repo, workflow_id: 'tests.yml', head_sha: base, status: 'completed', per_page: 20,
+            });
+            for (const run of data.workflow_runs) {
+              if (run.conclusion !== 'success' || !['push', 'workflow_dispatch'].includes(run.event)) continue;
+              try {
+                const { data: file } = await github.rest.repos.getContent({
+                  ...context.repo, ref: 'eval-history', path: 'runs/' + run.id + '/' + run.run_attempt + '.json',
+                });
+                const archive = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
+                if (!['review', 'coding', 'docs'].every((suite) => archive.suites?.[suite]?.status === 'pass')) continue;
+                writeFileSync(join(process.env.RUNNER_TEMP, 'eval-baseline.json'), JSON.stringify(archive));
+                break;
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+            }
+      - name: Render the evaluation dashboard
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          baseline=()
+          if [[ -n "$BASE_SHA" ]]; then baseline+=(--base-revision "$BASE_SHA"); fi
+          if [[ -f "$RUNNER_TEMP/eval-baseline.json" ]]; then
+            baseline+=(--baseline-archive "$RUNNER_TEMP/eval-baseline.json")
+          fi
+          python -m agent_eval dashboard artifacts/review.json artifacts/coding.json artifacts/docs.json \
+            --history-db artifacts/smoke-history.sqlite3 --html artifacts/dashboard.html "${baseline[@]}"
       - name: Upload evaluation reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: replay-reports-${{ github.run_attempt }}
-          path: artifacts/*.json
+          path: |
+            artifacts/*.json
+            artifacts/dashboard.html
           if-no-files-found: ignore
 
   changes:
