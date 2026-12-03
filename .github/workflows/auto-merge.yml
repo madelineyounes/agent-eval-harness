@@ -37,6 +37,7 @@ jobs:
 
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$pr/files" --jq '.[].filename')
           gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$HEAD_SHA"
+          gh workflow run tests.yml --repo "$GITHUB_REPOSITORY" --ref main
 
           if grep -Fxq -e .github/roadmap.json -e .github/workflows/sync-roadmap.yml -e scripts/sync_roadmap.py <<< "$files"; then
             gh workflow run sync-roadmap.yml --repo "$GITHUB_REPOSITORY" --ref main
