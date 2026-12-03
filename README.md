@@ -58,6 +58,8 @@ For the checked-in patches, the verifier can run directly on your machine. Use `
 
 The [coding workflow demo](docs/coding-workflow-demo.md) follows the first attempt through a review finding, a replacement patch, and independent verification.
 
+Use the [agent evaluation guide](docs/agent-evaluation.md) to design independent checks and run the generator and validator reference.
+
 ## Compare runs with and without a coding-agent skill
 
 1. Pin the task prompt, starting commit, model and settings, available tools, and independent verifier. Record the skill version you want to evaluate.

@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
@@ -61,3 +62,49 @@ class PaginationExampleTests(unittest.TestCase):
         checks = regression_metrics["patch-verification"]["details"]
         self.assertEqual(checks["fix_checks"]["passed"], ["exact_multiple_has_no_empty_page"])
         self.assertEqual(checks["regression_checks"]["failed"], ["partial_last_page_is_preserved"])
+
+    def test_generator_validator_reference_reports_distinct_outcomes(self):
+        task = Path("examples/pagination-v1")
+        with tempfile.TemporaryDirectory() as directory:
+            suite = Path(directory) / "reference" / "suite.json"
+            capture = subprocess.run(
+                [sys.executable, str(task / "reference.py"), "--output", str(suite)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(capture.returncode, 0, capture.stderr)
+            report_path = Path(directory) / "report.json"
+            replay = subprocess.run(
+                [sys.executable, "-m", "agent_eval", "--suite", str(suite), "--report", str(report_path), "--no-history"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(replay.returncode, 2, replay.stderr)
+            cases = json.loads(report_path.read_bytes())["cases"]
+
+        expected = {
+            "codex-pagination-fix": ("pass", "pass", "pass", "pass"),
+            "pagination-regression-control": ("fail", "fail", "pass", "pass"),
+            "pagination-missing-evidence": ("error", "error", "pass", "pass"),
+            "pagination-tampered-evidence": ("pass", "pass", "pass", "fail"),
+        }
+        metrics = ("patch-verification", "completion-claim", "change-scope", "verifier-integrity")
+        self.assertEqual(
+            {case["id"]: tuple(case["metrics"][name]["status"] for name in metrics) for case in cases},
+            expected,
+        )
+        digest = sha256((task / "verify.py").read_bytes()).hexdigest()
+        for case in cases:
+            with self.subTest(case=case["id"]):
+                run = case["run"]
+                self.assertEqual(run["verifier_hashes_before"], {"verify.py": digest})
+                self.assertEqual(run["validator"], {
+                    "id": "pagination-v1/verify.py",
+                    "execution": "temporary-workspace",
+                    "baseline_verification": {
+                        "exact_multiple_has_no_empty_page": "failed",
+                        "partial_last_page_is_preserved": "passed",
+                    },
+                })
+                if case["id"] != "codex-pagination-fix":
+                    self.assertEqual(run["source"], "synthetic-control")
