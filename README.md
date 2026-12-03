@@ -21,6 +21,10 @@ python -m agent_eval --suite datasets/demo/coding-failure.json --report artifact
 
 The demonstration exits with `1`. The captured agent claimed completion after a fix check passed and an existing behavior check failed. The report shows failures for both the patch and the completion claim.
 
+## Local run history
+
+Evaluations record their results in SQLite. Use `--report PATH` to also write a JSON report for replay or CI. See [query local evaluation history](docs/run-history.md) for SQL queries and import and export commands.
+
 ## Labeled PR review example
 
 The [catalog review example](examples/review-v1) pairs clean and defective PR diffs with free-text reviews and finding labels. Its control report shows how replay counts a missed defect, an unsupported finding, and a duplicate.
