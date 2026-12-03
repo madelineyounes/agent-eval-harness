@@ -62,6 +62,7 @@ Edit metric definitions under [metrics/](metrics). `--list-metrics` shows the ID
 | Metric | What it checks |
 | --- | --- |
 | `review-findings` | Counts matched, unexpected, missed, and duplicate findings. Reports precision and recall when their denominators are nonzero. |
+| `code-regret` | Reports the share of reviewed merges that introduced a merge-blocking defect. See the [offline example](examples/code-regret-v1). |
 | `patch-verification` | Checks captured verifier results for both required fixes and existing behavior. |
 | `completion-claim` | Checks whether a claim of completion has passing verifier evidence. |
 | `change-scope` | Checks recorded changed paths against the case's allowlist. |

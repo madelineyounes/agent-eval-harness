@@ -7,13 +7,14 @@ import yaml
 
 from agent_eval.judge_providers import PROVIDERS
 from agent_eval.metrics import (
-    change_scope, completion_claim, execution_budget, loop_detection, patch_verification, response_expectations,
+    change_scope, code_regret, completion_claim, execution_budget, loop_detection, patch_verification, response_expectations,
     review_findings, tool_call_contract, verifier_integrity,
 )
 
 
 DEFAULT_DIRECTORY = Path(__file__).resolve().parent.parent / "metrics"
 EVALUATORS = {
+    "code-regret": code_regret.evaluate,
     "review-findings": review_findings.evaluate,
     "patch-verification": patch_verification.evaluate,
     "completion-claim": completion_claim.evaluate,

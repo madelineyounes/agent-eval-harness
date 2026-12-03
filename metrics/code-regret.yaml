@@ -1,0 +1,4 @@
+id: code-regret
+type: deterministic
+version: "1"
+evaluator: code-regret
