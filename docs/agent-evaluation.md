@@ -20,6 +20,22 @@ Keep the case inputs, prompt, tools and permissions, initial workspace, validato
 
 Choose the aggregation and pass threshold before reading results. Keep errors and missing evidence visible alongside the pass rate. Treat attempts as nested within their cases when reporting uncertainty. Review candidate goldens against the original task and independent evidence, then keep the source run and reason for promotion. [Golden dataset guide](golden-datasets.md)
 
+## Repeat an assessed agent
+
+Choose the attempt count before running the evaluation. This command runs the scripted docs adapter three times per case and puts every capture in local history. Use `ollama-docs` with a model to sample model outputs. [Model and temperature settings](metric-yaml.md#set-sampling-temperature)
+
+```sh
+python -m agent_eval --suite datasets/smoke/docs.json --mode live --adapter mock-docs --agent-attempts 3 --report artifacts/attempts.json
+python -m agent_eval --suite datasets/smoke/docs.json --run-file artifacts/attempts.json --agent-attempts 3 --report artifacts/attempts-replay.json
+python -m agent_eval dashboard artifacts/attempts-replay.json
+```
+
+An input suite can also put ordered captured runs in a case's `attempts` array. Each run needs a distinct ID. Use `null` for an empty slot. Replay takes the first requested captures and counts unfilled slots as missing. A case with only one `run` supplies one capture. Keep the same starting state and settings across captures. Pomona rejects differing recorded prompts, task versions, models, agent versions, or temperatures within a case.
+
+For a deterministic metric, a pass scores 1 and a failure scores 0. The mean must meet `--attempt-pass-threshold`, which defaults to 0.5. A judged metric averages the score of each attempt and uses the judge threshold on that same scale. You can also set `--repeats` to obtain several judge scores per attempt.
+
+The report retains every capture ID, verdict, and judge repeat. It shows the mean and sample standard deviation of completed attempts when available. If any required attempt is missing or could not be scored, the case metric reports an error and keeps the partial statistics. The suite summary counts the case once. An ordinary single-attempt run keeps its usual verdict and report shape.
+
 ## Run the pagination reference
 
 From the repository root, install the dependencies and build a suite from the recorded agent patch and the regression control. The reference applies each patch in a fresh temporary workspace and runs the same verifier against the baseline and both patches.

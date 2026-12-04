@@ -32,7 +32,7 @@ def docs_generator(config, model, temperature):
     return generate
 
 
-def capture_docs(suite, *, generate=None):
+def capture_docs(suite, *, generate=None, attempts=1):
     if not isinstance(suite, dict) or not isinstance(suite.get("cases"), list):
         raise ValueError("The docs adapter requires a suite with cases")
     documents = suite.get("documents")
@@ -46,10 +46,21 @@ def capture_docs(suite, *, generate=None):
                 or not request["document_id"].strip() or type(request.get("simulate_timeout", False)) is not bool):
             raise ValueError("Each docs case needs a capture document_id and an optional simulate_timeout boolean")
         requests.append(request)
-    return {**suite, "cases": [
-        {**case, "run": run_docs(documents, request, case.get("prompt"), generate)}
-        for case, request in zip(suite["cases"], requests)
-    ]}
+    captured = []
+    for case, request in zip(suite["cases"], requests, strict=True):
+        prompt = case.get("prompt")
+        if attempts == 1:
+            captured.append({**case, "run": run_docs(documents, request, prompt, generate)})
+            continue
+        runs = []
+        for _ in range(attempts):
+            try:
+                run = run_docs(documents, request, prompt, generate)
+            except (OSError, ValueError) as error:
+                run = {"id": str(uuid4()), "execution_error": str(error)}
+            runs.append(run)
+        captured.append({**case, "attempts": runs})
+    return {**suite, "cases": captured}
 
 
 def run_docs(documents, request, prompt, generate=None):

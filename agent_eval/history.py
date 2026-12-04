@@ -10,6 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
+from agent_eval.attempts import attempt_runs
 from agent_eval.captures import captured_agent_temperature
 
 
@@ -32,8 +33,8 @@ def evaluation_metadata(source, kind, split):
     }
 
 
-def comparison_key(suite, metric_settings, mode, split=None, adapter=None):
-    cases = [{key: value for key, value in case.items() if key != "run"} for case in suite["cases"]]
+def comparison_key(suite, metric_settings, mode, split=None, adapter=None, *, attempts=None):
+    cases = [{key: value for key, value in case.items() if key not in ("run", "attempts")} for case in suite["cases"]]
     inputs = {
         "cases": sorted(cases, key=lambda case: case["id"]),
         "dataset_version": suite.get("dataset_version"),
@@ -45,10 +46,15 @@ def comparison_key(suite, metric_settings, mode, split=None, adapter=None):
         "adapter": adapter,
     }
     temperatures = {}
+    if attempts:
+        inputs["agent_attempts"] = attempts
     for case in suite["cases"]:
-        settings = captured_agent_temperature(case.get("run"))
-        if settings and any(value is not None for value in settings.values()):
-            temperatures[case["id"]] = settings
+        if attempts or "attempts" in case:
+            settings = [captured_agent_temperature(run) for run in attempt_runs(case, attempts["count"] if attempts else 1)]
+        else:
+            settings = [captured_agent_temperature(case.get("run"))]
+        if any(entry and any(value is not None for value in entry.values()) for entry in settings):
+            temperatures[case["id"]] = settings if attempts else settings[0]
     if temperatures:
         inputs["agent_temperatures"] = temperatures
     return sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
