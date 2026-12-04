@@ -181,11 +181,16 @@ def html_table(columns, rows, highlight=None, label="Results"):
 def model_details(cases):
     models = []
     for case in cases:
-        run = case.get("run")
-        model = captured_agent_model(run) or "Model unavailable"
-        if sampling := temperature_label(captured_agent_temperature(run), "provider default"):
-            model += f" ({sampling})"
-        models.append((case["id"], model))
+        labels = set()
+        for attempt in case.get("attempts", [case]):
+            run = attempt.get("run")
+            if run is None or run.get("execution_error"):
+                continue
+            model = captured_agent_model(run) or "Model unavailable"
+            if sampling := temperature_label(captured_agent_temperature(run), "provider default"):
+                model += f" ({sampling})"
+            labels.add(model)
+        models.extend((case["id"], model) for model in sorted(labels or {"Model unavailable"}))
     distinct = {model for _, model in models}
     if len(distinct) <= 1:
         return f"<p>Assessed agent model: {escape(next(iter(distinct), 'Model unavailable'))}</p>"
@@ -204,13 +209,23 @@ def details(name, report, previous, archive_note=None):
     evidence = []
     for case in report.get("cases", []):
         for metric, result in case["metrics"].items():
-            if result["status"] != "pass" or "repeats" in result:
+            if result["status"] != "pass" or "repeats" in result or "attempt_summary" in result:
                 case_id = escape(case["id"])
                 meta = escape(f"{metric} · {RESULTS[result['status']]}")
                 if "repeats" in result:
                     meta += " · Judge repeats within this case"
                 data = {"result": result}
-                if result["status"] != "pass":
+                if "attempt_summary" in result:
+                    summary = result["attempt_summary"]
+                    meta += (f" &middot; Agent attempts {summary['completed']}/{summary['expected']}"
+                             f" &middot; Mean {format_score(summary['mean'])}"
+                             f" &middot; Sample SD {format_score(summary['sample_stddev'])}")
+                    data["attempts"] = [
+                        {"position": attempt["position"], "run_id": attempt.get("run_id"), "capture": attempt["run"],
+                         "result": attempt["metrics"].get(metric), "status": attempt.get("status")}
+                        for attempt in case["attempts"]
+                    ]
+                elif result["status"] != "pass":
                     data["capture"] = case.get("run")
                 payload = escape(json.dumps(data, indent=2))
                 evidence.append(f'<details><summary><span class="case-id">{case_id}</span>'

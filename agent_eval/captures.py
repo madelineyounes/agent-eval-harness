@@ -36,14 +36,22 @@ def use_saved_runs(suite, report):
 
     runs = {}
     for case in report["cases"]:
-        if not isinstance(case, dict) or not isinstance(case.get("id"), str) or not isinstance(case.get("run"), dict):
-            raise ValueError("Saved report case must have an ID and a captured run")
+        if not isinstance(case, dict) or not isinstance(case.get("id"), str):
+            raise ValueError("Saved report case must have an ID")
         if case["id"] in runs:
             raise ValueError(f"Duplicate saved case {case['id']}")
-        runs[case["id"]] = case["run"]
+        if isinstance(case.get("attempts"), list):
+            if not all(isinstance(attempt, dict) and "run" in attempt for attempt in case["attempts"]):
+                raise ValueError("Saved agent attempts must contain a run object or null")
+            runs[case["id"]] = {"attempts": [attempt["run"] for attempt in case["attempts"]]}
+        elif isinstance(case.get("run"), dict):
+            runs[case["id"]] = {"run": case["run"]}
+        else:
+            raise ValueError("Saved report case must have a captured run or attempts")
     cases = []
     for case in suite["cases"]:
         if not isinstance(case, dict) or not isinstance(case.get("id"), str) or case["id"] not in runs:
             raise ValueError(f"No saved run for suite case {case!r}")
-        cases.append({**case, "run": runs[case["id"]]})
+        definition = {key: value for key, value in case.items() if key not in ("run", "attempts")}
+        cases.append({**definition, **runs[case["id"]]})
     return {**suite, "cases": cases}

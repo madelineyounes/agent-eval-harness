@@ -5,6 +5,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from agent_eval.attempts import aggregate_attempts, attempt_runs
 from agent_eval.calibration import calibrate, draft_metric
 from agent_eval.captures import use_saved_runs
 from agent_eval.dashboard import dashboard_command
@@ -18,16 +19,23 @@ from agent_eval.judge_providers import PROVIDERS, make_judge, validate_temperatu
 from agent_eval.metric_config import DEFAULT_DIRECTORY, EVALUATORS, DeterministicMetric, JudgeMetric, load_metrics
 from agent_eval.metrics import code_regret, trajectory_quality
 from agent_eval.operations import tool_call_count
-from agent_eval.reporting import GROUPS, summarize
+from agent_eval.reporting import GROUPS, STATUSES, summarize
 
 
 EXIT_CODES = {"pass": 0, "fail": 1, "error": 2}
 
 
 def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="replay",
-                   judge=None, judge_provider=None, judge_model=None, judge_threshold=None, judge_temperature=None, repeats=1):
+                   judge=None, judge_provider=None, judge_model=None, judge_threshold=None, judge_temperature=None,
+                   repeats=1, agent_attempts=1, attempt_threshold=0.5):
     if not isinstance(suite, dict):
         raise ValueError("Suite must be a JSON object")
+    if type(agent_attempts) is not int or agent_attempts < 1:
+        raise ValueError("Agent attempts must be a positive integer")
+    if type(attempt_threshold) not in (int, float) or not 0 <= attempt_threshold <= 1:
+        raise ValueError("Agent attempt pass threshold must be between 0 and 1")
+    if agent_attempts > 1:
+        report["agent_attempts"] = {"count": agent_attempts, "binary_threshold": attempt_threshold}
     cases = suite.get("cases")
     metrics = selected_metrics or suite.get("metrics")
     if not isinstance(cases, list) or not cases:
@@ -88,42 +96,38 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             raise ValueError("Each case needs a unique, nonempty ID")
         seen_cases.add(case_id)
         expected = case.get("expected")
-        run = case.get("run")
-        if not isinstance(expected, dict) or not isinstance(run, dict):
-            raise ValueError(f"{case_id} requires expected and run objects")
-
-        results = {}
-        case_result = {"id": case_id, "metrics": results, "run": run}
-        if "id" in run:
-            case_result["run_id"] = run["id"]
+        if not isinstance(expected, dict):
+            raise ValueError(f"{case_id} requires an expected object")
+        case_result = {"id": case_id}
         if case.get("group") in GROUPS:
             case_result["group"] = case["group"]
         if isinstance(case.get("scenario_family"), str) and case["scenario_family"].strip():
             case_result["scenario_family"] = case["scenario_family"]
         report["cases"].append(case_result)
-        for metric in report["selected_metrics"]:
-            definition = definitions[metric]
-            judge_info = metadata[metric].get("judge")
-            try:
-                if run.get("execution_error"):
-                    raise ValueError("Captured run contains an execution error")
-                if judge_info:
-                    result = trajectory_quality.evaluate(
-                        run, judges[metric], judge_info["model"], judge_info["threshold"], repeats, definition.rubric_version
-                    )
-                else:
-                    result = EVALUATORS[definition.evaluator]({**definition.expected, **expected}, run)
-            except ValueError as error:
-                result = {"status": "error", "reason": str(error)}
-            if judge_info:
-                result.update(provider=judge_info["provider"], model=judge_info["model"])
-            results[metric] = {**result, "metric_type": definition.type, "metric_version": definition.version}
-            if EXIT_CODES[result["status"]] > EXIT_CODES[report["status"]]:
-                report["status"] = result["status"]
+        if agent_attempts == 1:
+            run = attempt_runs(case, 1)[0] if "attempts" in case else case.get("run")
+            if not isinstance(run, dict):
+                raise ValueError(f"{case_id} requires a captured run")
+            case_result.update(score_capture(run, expected, metadata, definitions, judges, repeats))
+        else:
+            attempts = []
+            for index, run in enumerate(attempt_runs(case, agent_attempts), 1):
+                attempt = {"position": index}
+                attempt.update(score_capture(run, expected, metadata, definitions, judges, repeats))
+                attempts.append(attempt)
+            case_result["attempts"] = attempts
+            case_result["metrics"] = aggregate_attempts(attempts, metadata, attempt_threshold)
+        report["status"] = max(
+            report["status"], *(result["status"] for result in case_result["metrics"].values()), key=STATUSES.index,
+        )
     effective_temperatures = {}
     for metric in judges:
         by_case = {
-            case["id"]: [repeat.get("effective_temperature") for repeat in case["metrics"][metric].get("repeats", [])]
+            case["id"]: [
+                repeat.get("effective_temperature")
+                for attempt in case.get("attempts", [case])
+                for repeat in attempt["metrics"].get(metric, {}).get("repeats", [])
+            ]
             for case in report["cases"]
         }
         observed = {temperature for samples in by_case.values() for temperature in samples}
@@ -134,7 +138,7 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
     report["summary"] = summarize(report["cases"], report["selected_metrics"], suite.get("sampling"))
     for metric in report["selected_metrics"]:
         definition = definitions[metric]
-        if isinstance(definition, DeterministicMetric) and definition.evaluator == "code-regret":
+        if agent_attempts == 1 and isinstance(definition, DeterministicMetric) and definition.evaluator == "code-regret":
             report["summary"]["metrics"][metric]["overall"]["code_regret"] = code_regret.summarize(report["cases"], metric)
     if "evaluation" in report and report["status"] != "error":
         settings = {metric: {key: value for key, value in asdict(definitions[metric]).items() if key != "documentation"}
@@ -146,7 +150,37 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             if metric in effective_temperatures:
                 settings[metric]["effective_temperatures"] = effective_temperatures[metric]
         evaluation = report["evaluation"]
-        evaluation["comparison_key"] = comparison_key(suite, settings, mode, evaluation["split"], evaluation.get("adapter"))
+        evaluation["comparison_key"] = comparison_key(
+            suite, settings, mode, evaluation["split"], evaluation.get("adapter"),
+            attempts=report.get("agent_attempts"),
+        )
+
+
+def score_capture(run, expected, metadata, definitions, judges, repeats):
+    if run is None:
+        return {"run": None, "status": "missing", "metrics": {}}
+    results = {}
+    for metric, entry in metadata.items():
+        definition = definitions[metric]
+        info = entry.get("judge")
+        try:
+            if run.get("execution_error"):
+                raise ValueError("Captured run contains an execution error")
+            if info:
+                result = trajectory_quality.evaluate(
+                    run, judges[metric], info["model"], info["threshold"], repeats, definition.rubric_version
+                )
+            else:
+                result = EVALUATORS[definition.evaluator]({**definition.expected, **expected}, run)
+        except ValueError as error:
+            result = {"status": "error", "reason": str(error)}
+        if info:
+            result.update(provider=info["provider"], model=info["model"])
+        results[metric] = {**result, "metric_type": definition.type, "metric_version": definition.version}
+    capture = {"metrics": results, "run": run}
+    if "id" in run:
+        capture["run_id"] = run["id"]
+    return capture
 
 
 def golden_command(command, argv):
@@ -240,7 +274,7 @@ def case_definitions(suite):
         case_id = case.get("id") if isinstance(case, dict) else None
         if not isinstance(case_id, str) or not case_id.strip() or case_id in definitions:
             raise ValueError("Each case needs a unique, nonempty ID")
-        definitions[case_id] = {key: value for key, value in case.items() if key != "run"}
+        definitions[case_id] = {key: value for key, value in case.items() if key not in ("run", "attempts")}
     return definitions
 
 
@@ -333,6 +367,9 @@ def main(argv=None):
     parser.add_argument("--split", choices=SPLITS, help="Select one split of a golden dataset.")
     parser.add_argument("--metric", action="append", help="Select a metric, replacing suite defaults. Repeat for multiple metrics.")
     parser.add_argument("--repeats", type=int, default=1, help="Number of scores to request for each stochastic metric.")
+    parser.add_argument("--agent-attempts", type=int, default=1, help="Independent agent captures per case.")
+    parser.add_argument("--attempt-pass-threshold", type=float, default=0.5,
+                        help="Minimum pass fraction for deterministic metrics across agent attempts (default: 0.5).")
     parser.add_argument("--mode", choices=("replay", "live"), default="replay", help="Enable a live judge in live mode.")
     parser.add_argument("--run-file", type=Path, help="Load fixed runs from a saved evaluation report.")
     parser.add_argument("--adapter", choices=("mock-docs", "ollama-docs"), help="Capture one new run per case with a live adapter.")
@@ -362,6 +399,8 @@ def main(argv=None):
         parser.error("--split requires --dataset")
     if args.repeats < 1:
         parser.error("--repeats must be a positive integer")
+    if args.agent_attempts < 1 or not 0 <= args.attempt_pass_threshold <= 1:
+        parser.error("Choose positive agent attempts and an attempt pass threshold between 0 and 1")
     if args.adapter and (args.mode != "live" or args.run_file is not None):
         parser.error("--adapter requires --mode live and cannot be used with --run-file")
     if (args.agent_model is not None or args.agent_temperature is not None) and args.adapter != "ollama-docs":
@@ -387,11 +426,12 @@ def main(argv=None):
             generate = None
             if args.adapter == "ollama-docs":
                 generate = docs_generator(suite.get("agent", {}), args.agent_model, args.agent_temperature)
-            suite = capture_docs(suite, generate=generate)
+            suite = capture_docs(suite, generate=generate, attempts=args.agent_attempts)
         evaluate_suite(
             suite, args.metric, report, definitions=load_metrics(args.metrics_dir), mode=args.mode,
             judge_provider=args.judge_provider, judge_model=args.judge_model,
             judge_threshold=args.judge_threshold, judge_temperature=args.judge_temperature, repeats=args.repeats,
+            agent_attempts=args.agent_attempts, attempt_threshold=args.attempt_pass_threshold,
         )
     except (OSError, TypeError, ValueError) as error:
         report.update(status="error", reason=str(error))
