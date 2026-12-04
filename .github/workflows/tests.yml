@@ -95,6 +95,7 @@ jobs:
     outputs:
       pagination: ${{ steps.paths.outputs.pagination }}
       harbor: ${{ steps.paths.outputs.harbor }}
+      desktop: ${{ steps.paths.outputs.desktop }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -106,6 +107,8 @@ jobs:
           harbor=$(git diff --name-only HEAD^1 HEAD -- .github/workflows/tests.yml .github/workflows/harbor-example.yml agent_eval/harbor_import.py examples/harbor-v1 requirements.txt)
           if [[ -n "$pagination" ]]; then echo 'pagination=true' >> "$GITHUB_OUTPUT"; fi
           if [[ -n "$harbor" ]]; then echo 'harbor=true' >> "$GITHUB_OUTPUT"; fi
+          desktop=$(git diff --name-only HEAD^1 HEAD -- agent_eval metrics scripts/verify_desktop.py requirements.txt .github/workflows/windows-desktop.yml)
+          if [[ -n "$desktop" ]]; then echo 'desktop=true' >> "$GITHUB_OUTPUT"; fi
 
   pagination:
     needs: changes
@@ -117,8 +120,13 @@ jobs:
     if: needs.changes.outputs.harbor == 'true'
     uses: ./.github/workflows/harbor-example.yml
 
+  desktop:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    uses: ./.github/workflows/windows-desktop.yml
+
   tests:
-    needs: [python, changes, pagination, harbor]
+    needs: [python, changes, pagination, harbor, desktop]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -128,7 +136,9 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           PAGINATION_RESULT: ${{ needs.pagination.result }}
           HARBOR_RESULT: ${{ needs.harbor.result }}
+          DESKTOP_RESULT: ${{ needs.desktop.result }}
         run: |
           [[ "$PYTHON_RESULT" == success && ( "$CHANGES_RESULT" == success || "$CHANGES_RESULT" == skipped ) ]]
           [[ "$PAGINATION_RESULT" == success || "$PAGINATION_RESULT" == skipped ]]
           [[ "$HARBOR_RESULT" == success || "$HARBOR_RESULT" == skipped ]]
+          [[ "$DESKTOP_RESULT" == success || "$DESKTOP_RESULT" == skipped ]]

@@ -1,0 +1,39 @@
+name: Windows desktop build
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'agent_eval/**'
+      - 'metrics/**'
+      - 'scripts/verify_desktop.py'
+      - 'requirements.txt'
+      - '.github/workflows/windows-desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install evaluator and desktop packager
+        run: python -m pip install -r requirements.txt pyinstaller==6.17.0
+      - name: Package Pomona for Windows
+        run: python -m PyInstaller --noconfirm --windowed --onedir --name Pomona --paths . --add-data "metrics:metrics" agent_eval/desktop.py
+      - name: Exercise the Windows UI and packaged worker
+        run: python -m scripts.verify_desktop --package dist/Pomona/Pomona.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pomona-windows
+          path: dist/Pomona
+          if-no-files-found: error
