@@ -111,6 +111,8 @@ python -m agent_eval --suite datasets/demo/skipped-lookup.json --report artifact
 
 The skipped-lookup example repeats the correct answer with an empty trace. It exits `1` and reports the missing `lookup_doc` call. Run it with `--metric response-expectations` to check the answer alone. That selection exits `0`.
 
+Use the [live review example](examples/live-review-v1/) to follow a run as it happens and select a reviewed capture for a golden proposal.
+
 ## Score a fixed run with a live judge
 
 The optional `trajectory-quality` metric scores the evidence behind a captured answer. Its YAML rubric scores absent or contradictory evidence as `0`, partial support as `0.5`, and support for the main claim as `1`. Each repeat cites numbered tool calls. The YAML defaults use OpenAI `gpt-5-mini-2025-08-07` and a mean threshold of `0.5`. Anthropic and local Ollama are also available. [Judge setup](docs/metric-yaml.md)

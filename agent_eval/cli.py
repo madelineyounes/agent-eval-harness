@@ -3,6 +3,7 @@ import json
 import sqlite3
 import sys
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 
 from agent_eval.attempts import aggregate_attempts, attempt_runs
@@ -13,7 +14,7 @@ from agent_eval.docs_adapter import capture_docs, docs_generator
 from agent_eval.goldens import SPLITS, draft, draft_document, load_dataset, promote, read, write_proposal
 from agent_eval.harbor_import import import_trial
 from agent_eval.history import (
-    DEFAULT_DATABASE, comparison_key, evaluation_metadata, history_command, same_location, save_report,
+    DEFAULT_DATABASE, comparison_key, evaluation_metadata, history_command, same_location, save_report, stored_report,
 )
 from agent_eval.judge_providers import PROVIDERS, make_judge, validate_temperature
 from agent_eval.metric_config import DEFAULT_DIRECTORY, EVALUATORS, DeterministicMetric, JudgeMetric, load_metrics
@@ -27,7 +28,7 @@ EXIT_CODES = {"pass": 0, "fail": 1, "error": 2}
 
 def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="replay",
                    judge=None, judge_provider=None, judge_model=None, judge_threshold=None, judge_temperature=None,
-                   repeats=1, agent_attempts=1, attempt_threshold=0.5):
+                   repeats=1, agent_attempts=1, attempt_threshold=0.5, emit=None):
     if not isinstance(suite, dict):
         raise ValueError("Suite must be a JSON object")
     if type(agent_attempts) is not int or agent_attempts < 1:
@@ -117,6 +118,12 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
                 attempts.append(attempt)
             case_result["attempts"] = attempts
             case_result["metrics"] = aggregate_attempts(attempts, metadata, attempt_threshold)
+        if emit is not None:
+            for position, attempt in enumerate(case_result.get("attempts", [case_result]), 1):
+                outcome = max((result["status"] for result in attempt["metrics"].values()),
+                              key=STATUSES.index, default="missing")
+                emit("attempt.scored", case_id=case_id, run_id=attempt.get("run_id"), position=position,
+                     status=outcome, metrics=attempt["metrics"])
         report["status"] = max(
             report["status"], *(result["status"] for result in case_result["metrics"].values()), key=STATUSES.index,
         )
@@ -193,7 +200,12 @@ def golden_command(command, argv):
         source.add_argument("--source-file", type=Path, help="Approved UTF-8 documentation for a lookup draft.")
         parser.add_argument("--document-id", help="Lookup ID used with --source-file.")
     else:
-        parser.add_argument("--report", type=Path, required=True)
+        source = parser.add_mutually_exclusive_group(required=True)
+        source.add_argument("--report", type=Path)
+        source.add_argument("--history-run", help="Evaluation ID from local history.")
+        parser.add_argument("--history-db", type=Path, default=DEFAULT_DATABASE)
+        parser.add_argument("--include-reviewed-capture", action="store_true",
+                            help="Include the full selected capture after reviewing it for publication.")
         parser.add_argument("--run-id", required=True)
         parser.add_argument("--reason", required=True)
         parser.add_argument("--reviewed-case", type=Path)
@@ -206,12 +218,14 @@ def golden_command(command, argv):
             paths = ([draft_document(args.dataset, args.source_file, args.document_id, args.output)]
                      if args.source_file else draft(args.dataset, args.seed, args.output))
         else:
+            report = read(args.report) if args.report else stored_report(args.history_db, args.history_run)
             paths = [promote(
-                args.dataset, read(args.report), args.run_id, args.output, args.reason,
+                args.dataset, report, args.run_id, args.output, args.reason,
                 reviewed_case=read(args.reviewed_case) if args.reviewed_case else None,
                 excerpt=read(args.excerpt_file) if args.excerpt_file else None,
+                include_capture=args.include_reviewed_capture,
             )]
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, sqlite3.Error) as error:
         print(error, file=sys.stderr)
         return 2
     for path in paths:
@@ -344,6 +358,10 @@ def validate_output(args, database):
                 raise ValueError(f"{label} path refers to the {kind}")
 
 
+def stream_event(evaluation_id, event, **data):
+    print(json.dumps({"schema_version": 1, "evaluation_id": evaluation_id, "event": event, **data}), flush=True)
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in ("draft-goldens", "promote"):
@@ -373,6 +391,7 @@ def main(argv=None):
     parser.add_argument("--mode", choices=("replay", "live"), default="replay", help="Enable a live judge in live mode.")
     parser.add_argument("--run-file", type=Path, help="Load fixed runs from a saved evaluation report.")
     parser.add_argument("--adapter", choices=("mock-docs", "ollama-docs"), help="Capture one new run per case with a live adapter.")
+    parser.add_argument("--events", action="store_true", help="Stream live progress as JSON Lines on stdout.")
     parser.add_argument("--agent-model", help="Model for the ollama-docs adapter, overriding suite agent.model.")
     parser.add_argument("--agent-temperature", type=float, help="Override suite agent.temperature for ollama-docs.")
     parser.add_argument("--judge-provider", choices=PROVIDERS, help="Override the provider in the YAML judge definition.")
@@ -403,6 +422,8 @@ def main(argv=None):
         parser.error("Choose positive agent attempts and an attempt pass threshold between 0 and 1")
     if args.adapter and (args.mode != "live" or args.run_file is not None):
         parser.error("--adapter requires --mode live and cannot be used with --run-file")
+    if args.events and not args.adapter:
+        parser.error("--events requires a live --adapter")
     if (args.agent_model is not None or args.agent_temperature is not None) and args.adapter != "ollama-docs":
         parser.error("--agent-model and --agent-temperature require --adapter ollama-docs")
     database = None if args.no_history else args.history_db
@@ -412,12 +433,15 @@ def main(argv=None):
         parser.error(str(error))
 
     report = {"schema_version": 1, "mode": args.mode, "status": "pass", "cases": []}
-    if database is not None or args.report is not None:
+    if database is not None or args.report is not None or args.events:
         report["evaluation"] = evaluation_metadata(
             args.dataset or args.suite, "dataset" if args.dataset else "suite", args.split
         )
         if args.adapter:
             report["evaluation"]["adapter"] = args.adapter
+    emit = partial(stream_event, report["evaluation"]["id"]) if args.events else None
+    if emit is not None:
+        emit("evaluation.started", state="running", adapter=args.adapter)
     try:
         suite = load_dataset(args.dataset, args.split) if args.dataset is not None else read(args.suite)
         if args.run_file is not None:
@@ -426,12 +450,12 @@ def main(argv=None):
             generate = None
             if args.adapter == "ollama-docs":
                 generate = docs_generator(suite.get("agent", {}), args.agent_model, args.agent_temperature)
-            suite = capture_docs(suite, generate=generate, attempts=args.agent_attempts)
+            suite = capture_docs(suite, generate=generate, attempts=args.agent_attempts, emit=emit)
         evaluate_suite(
             suite, args.metric, report, definitions=load_metrics(args.metrics_dir), mode=args.mode,
             judge_provider=args.judge_provider, judge_model=args.judge_model,
             judge_threshold=args.judge_threshold, judge_temperature=args.judge_temperature, repeats=args.repeats,
-            agent_attempts=args.agent_attempts, attempt_threshold=args.attempt_pass_threshold,
+            agent_attempts=args.agent_attempts, attempt_threshold=args.attempt_pass_threshold, emit=emit,
         )
     except (OSError, TypeError, ValueError) as error:
         report.update(status="error", reason=str(error))
@@ -444,19 +468,26 @@ def main(argv=None):
             print(f"Could not store run history: {error}", file=sys.stderr)
             history_failed = True
 
+    report_failed = False
     if args.report is not None:
         try:
             args.report.parent.mkdir(parents=True, exist_ok=True)
             args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         except OSError as error:
             print(f"Could not write report: {error}", file=sys.stderr)
-            return 2
+            report_failed = True
 
     if "reason" in report:
         print(report["reason"], file=sys.stderr)
     if report.get("source_balance", {}).get("warning"):
         print(report["source_balance"]["warning"], file=sys.stderr)
-    for case in report["cases"]:
-        for metric, result in case["metrics"].items():
-            print(f"{case['id']} | {metric} | {result['status']} | {result['reason']}")
-    return 2 if history_failed else EXIT_CODES[report["status"]]
+    status = "error" if history_failed or report_failed else report["status"]
+    if emit is not None:
+        emit("evaluation.finished", state="error" if status == "error" else "completed", status=status,
+             history_saved=database is not None and not history_failed,
+             report_saved=args.report is not None and not report_failed, reason=report.get("reason"))
+    elif not report_failed:
+        for case in report["cases"]:
+            for metric, result in case["metrics"].items():
+                print(f"{case['id']} | {metric} | {result['status']} | {result['reason']}")
+    return EXIT_CODES[status]

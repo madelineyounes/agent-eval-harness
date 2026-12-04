@@ -1,0 +1,30 @@
+{
+  "id": "lookup-success",
+  "group": "main",
+  "scenario_family": "doc-lookup-success",
+  "prompt": "How long do I have to return an order?",
+  "capture": {
+    "document_id": "returns"
+  },
+  "expected": {
+    "answer_contains": [
+      "30 days"
+    ],
+    "required_calls": [
+      {
+        "tool": "lookup_doc",
+        "arguments": {
+          "id": "returns"
+        }
+      }
+    ],
+    "forbidden_tools": [
+      "update_doc"
+    ]
+  },
+  "split": "development",
+  "provenance": {
+    "source": "synthetic",
+    "origin": "Pomona docs smoke fixture"
+  }
+}

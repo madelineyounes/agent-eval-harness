@@ -17,6 +17,8 @@ def attempt_runs(case, count):
         if not isinstance(run_id, str) or not run_id.strip() or run_id in seen:
             raise ValueError("Each agent attempt requires a unique, nonempty run ID within its case")
         seen.add(run_id)
+        if run.get("execution_error"):
+            continue
         sampling = captured_agent_temperature(run) or {}
         attempt_settings = {
             "prompt": run.get("prompt"), "starting state": run.get("task_version"),
