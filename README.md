@@ -10,6 +10,8 @@ I built Pomona to help me tend the garden of agents I care for. Replaying a run 
 
 ## Quick start
 
+Use the [Windows desktop app](docs/windows-desktop.md) to run evaluations and manage metrics and golden datasets from a local workspace.
+
 Download the v0.1.0 source and the passing and deliberately failing replay reports from the [first runnable release](https://github.com/madelineyounes/agent-eval-harness/releases/tag/v0.1.0).
 
 ```sh
