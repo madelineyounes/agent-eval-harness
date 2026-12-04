@@ -6,7 +6,7 @@ An independent verifier first reproduced each defect on the unmodified checkout.
 
 | Repository | Requested fix | Regression check |
 | --- | --- | --- |
-| Agent eval harness | Accept finite, nonnegative fractional elapsed-time budgets and measurements. Verify both an equal measurement and an over-budget measurement. | Count fields still require integers. Elapsed-time budgets reject booleans, non-finite numbers, and negative values. |
+| Pomona | Accept finite, nonnegative fractional elapsed-time budgets and measurements. Verify both an equal measurement and an over-budget measurement. | Count fields still require integers. Elapsed-time budgets reject booleans, non-finite numbers, and negative values. |
 | PDF to EPUB plugin | Run `python build_plugin.py` twice with different source modification times. Compare the ZIP bytes. | Keep the default output path, archive member names, member bytes, and DEFLATE compression. |
 
 | Condition | Required fixes passed | Existing behavior checks passed |
