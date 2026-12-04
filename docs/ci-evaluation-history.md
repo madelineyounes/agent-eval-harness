@@ -1,4 +1,4 @@
-# Retrieve GitHub Actions evaluation history
+# Retrieve Pomona's GitHub Actions history
 
 Open **Actions → PR checks → Run workflow** on `main` and choose a scenario. The workflow runs the same Python evaluator used for local replay.
 
@@ -22,6 +22,6 @@ PR checks run with read-only repository access. A second read-only job checks ou
 
 ## Read results on a pull request
 
-The publisher maintains one evaluation comment per PR. It shows the suite outcomes, available baseline deltas, and links to the Actions run and report artifact. The publisher uses the same comparison rules as the dashboard. A rerun updates the comment, and results for an older attempt or superseded commit leave the newer result in place.
+The publisher maintains one **Pomona evaluation results** comment per PR. It shows the suite outcomes, available baseline deltas, and links to the Actions run and report artifact. The publisher uses the same comparison rules as the dashboard. A rerun updates the comment, and results for an older attempt or superseded commit leave the newer result in place.
 
 The comment job checks out the default-branch publisher and receives pull-request write access. The evaluator and report summarizer retain read-only access.

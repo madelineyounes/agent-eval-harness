@@ -280,7 +280,7 @@ def case_definitions(suite):
 
 def compare_command(argv):
     parser = argparse.ArgumentParser(
-        prog="python -m agent_eval compare", description="Compare two matched suites in replay mode.",
+        prog="python -m agent_eval compare", description="Compare two matched Pomona suites in replay mode.",
     )
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
@@ -358,7 +358,7 @@ def main(argv=None):
         return dashboard_command(argv[1:])
     if argv and argv[0] == "history":
         return history_command(argv[1:])
-    parser = argparse.ArgumentParser(description="Evaluate captured coding-agent and PR review runs.")
+    parser = argparse.ArgumentParser(description="Pomona is an evaluation harness for coding agents and PR reviews.")
     parser.add_argument("--list-metrics", action="store_true", help="List metric IDs, types, and supported modes.")
     parser.add_argument("--metrics-dir", type=Path, default=DEFAULT_DIRECTORY, help="Directory of YAML metric definitions.")
     inputs = parser.add_mutually_exclusive_group()

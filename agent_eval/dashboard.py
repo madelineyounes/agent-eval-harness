@@ -253,7 +253,7 @@ def details(name, report, previous, archive_note=None):
 
 
 def dashboard_command(argv):
-    parser = argparse.ArgumentParser(description="Render an offline dashboard from JSON reports or SQLite runs.")
+    parser = argparse.ArgumentParser(description="Render a Pomona dashboard from JSON reports or SQLite runs.")
     parser.add_argument("reports", type=Path, nargs="*")
     parser.add_argument("--run-id", action="append", default=[], help="Read a current evaluation from SQLite history.")
     parser.add_argument("--history-db", type=Path, default=DEFAULT_DATABASE)

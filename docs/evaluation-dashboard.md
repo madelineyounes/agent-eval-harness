@@ -1,6 +1,6 @@
-# Open an evaluation dashboard
+# Open the Pomona dashboard
 
-The dashboard is a standalone HTML file. It contains verdicts, completion counts, failed-case evidence, and metric comparisons. Save it locally to open it offline. The report can contain captured responses and tool results.
+The Pomona dashboard is a standalone HTML file. It contains verdicts, completion counts, failed-case evidence, and metric comparisons. Save it locally to open it offline. The report can contain captured responses and tool results.
 
 ## Use local history or a saved report
 
