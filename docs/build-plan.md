@@ -1,4 +1,4 @@
-# Build the agent evaluation harness
+# Build Pomona
 
 Use the [spec](spec.md) for product behavior and the [harness roadmap](https://github.com/madelineyounes/agent-eval-harness/issues/3) for live issue status. Start on current `main`. Read [AGENTS.md](../AGENTS.md) before opening a PR.
 
