@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from html import escape
 from pathlib import Path
 
-from agent_eval.captures import captured_agent_model
+from agent_eval.captures import captured_agent_model, captured_agent_temperature
 from agent_eval.history import DEFAULT_DATABASE, previous_reports, same_location, stored_report
 
 
@@ -56,11 +56,22 @@ def metric_type_label(entry):
     return {"deterministic": "Deterministic", "llm-judge": "LLM judge"}.get(entry.get("type"), "Type unavailable")
 
 
+def temperature_label(settings, default):
+    if settings is None:
+        return ""
+    requested = settings.get("requested")
+    effective = settings.get("effective")
+    return (f"temperature {requested if requested is not None else default}, "
+            f"effective {effective if effective is not None else 'unknown'}")
+
+
 def scoring_label(entry):
     label = metric_type_label(entry)
     if entry.get("type") == "llm-judge":
         info = entry.get("judge", {})
         label += f": {info.get('provider') or 'Provider unavailable'} / {info.get('model') or 'Model unavailable'}"
+        if sampling := temperature_label(info.get("temperature"), "provider default"):
+            label += f" ({sampling})"
     return label
 
 
@@ -168,7 +179,13 @@ def html_table(columns, rows, highlight=None, label="Results"):
 
 
 def model_details(cases):
-    models = [(case["id"], captured_agent_model(case.get("run")) or "Model unavailable") for case in cases]
+    models = []
+    for case in cases:
+        run = case.get("run")
+        model = captured_agent_model(run) or "Model unavailable"
+        if sampling := temperature_label(captured_agent_temperature(run), "provider default"):
+            model += f" ({sampling})"
+        models.append((case["id"], model))
     distinct = {model for _, model in models}
     if len(distinct) <= 1:
         return f"<p>Assessed agent model: {escape(next(iter(distinct), 'Model unavailable'))}</p>"

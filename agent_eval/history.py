@@ -10,6 +10,8 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
+from agent_eval.captures import captured_agent_temperature
+
 
 DEFAULT_DATABASE = Path("artifacts/eval-history.sqlite3")
 
@@ -42,6 +44,13 @@ def comparison_key(suite, metric_settings, mode, split=None, adapter=None):
         "split": split,
         "adapter": adapter,
     }
+    temperatures = {}
+    for case in suite["cases"]:
+        settings = captured_agent_temperature(case.get("run"))
+        if settings and any(value is not None for value in settings.values()):
+            temperatures[case["id"]] = settings
+    if temperatures:
+        inputs["agent_temperatures"] = temperatures
     return sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
