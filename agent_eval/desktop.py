@@ -601,7 +601,7 @@ def main(argv=None):
     root = tk.Tk()
     if args.smoke:
         root.withdraw()
-    app = Desktop(root, args.workspace)
+    Desktop(root, args.workspace)
     if args.smoke:
         root.update_idletasks()
         root.destroy()
