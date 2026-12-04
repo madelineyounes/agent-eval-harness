@@ -26,7 +26,7 @@ function formatResults(run, suites, baseline, repositoryUrl, artifactId) {
 
   const lines = [
     '<!-- agent-eval-results ' + run.run_number + ' ' + run.run_attempt + ' -->',
-    '### Evaluation results',
+    '### Pomona evaluation results',
     '',
     '| Suite | Result | Completed cases |',
     '| --- | --- | ---: |',
@@ -49,7 +49,7 @@ function formatResults(run, suites, baseline, repositoryUrl, artifactId) {
   }
   const runUrl = repositoryUrl + '/actions/runs/' + run.id;
   const links = ['[Actions run](' + runUrl + '/attempts/' + run.run_attempt + ')'];
-  if (artifactId) links.push('[Reports and dashboard](' + runUrl + '/artifacts/' + artifactId + ')');
+  if (artifactId) links.push('[Pomona reports and dashboard](' + runUrl + '/artifacts/' + artifactId + ')');
   if (baseline?.workflow_run?.head_sha) {
     links.push('[Base commit](' + repositoryUrl + '/commit/' + baseline.workflow_run.head_sha + ')');
   }

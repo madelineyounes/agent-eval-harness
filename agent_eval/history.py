@@ -179,7 +179,7 @@ def same_location(first, second):
 
 
 def history_command(argv):
-    parser = argparse.ArgumentParser(description="List, export, or import evaluation run history.")
+    parser = argparse.ArgumentParser(description="List, export, or import Pomona evaluation history.")
     actions = parser.add_subparsers(dest="action", required=True)
     listing = actions.add_parser("list", help="List recent evaluation runs as JSON.")
     listing.add_argument("--limit", type=int, default=20)

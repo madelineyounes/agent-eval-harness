@@ -10,6 +10,14 @@
 
 Use **Pomona** as the display name. The dashboard wordmark pairs a Georgia serif with a hooked pruning blade and a clay handle. The knife is decorative. Use the written name as the accessible label.
 
+## Reuse dashboard assets
+
+Use the display name **Pomona** and the short description "evaluation harness for coding agents and PR reviews" in app listings, release notes, CLI help, and first introductions. Let surrounding text establish the name on pages where the wordmark is already visible.
+
+The [dashboard stylesheet](../agent_eval/dashboard.css) defines the wordmark, pruning mark, palettes, and typography. Apply `wordmark` to the written name and put a decorative `brand-mark` span with `aria-hidden="true"` before it. The [theme script](../agent_eval/dashboard_theme.js) resolves System, Light, and Dark to the matching palette. Reuse the [paper grain](../agent_eval/dashboard_grain.png) with the paper background. The [dashboard renderer](../agent_eval/dashboard.py) shows how to embed all three for offline use.
+
+Keep `agent_eval`, the GitHub repository slug, CLI flags, workflow selectors and job IDs, artifact paths, archive markers, and persisted fields stable when changing display text.
+
 ## Public-domain artwork references
 
 Ovid's story pairs Pomona, the Roman goddess of fruit, with Vertumnus. These collections mark their images as public domain.
@@ -20,15 +28,15 @@ Ovid's story pairs Pomona, the Roman goddess of fruit, with Vertumnus. These col
 
 ## Color and typography
 
-| Role | Color |
-| --- | --- |
-| Paper and panel | `#F7F1E7`, `#FFFAF3` |
-| Ink and secondary text | `#30251F`, `#67564B` |
-| Clay accent | `#8B402B` |
-| Pass and improvement text | `#35533D` |
-| Failure and regression text | `#8B372E` |
-| Incomplete comparison text | `#775019` |
-| Chart marks for pass, fail, and error | `#517557`, `#A14335`, `#8B5C23` |
+| Role | Light | Dark |
+| --- | --- | --- |
+| Paper and panel | `#F7F1E7`, `#FFFAF3` | `#211C19`, `#2B2420` |
+| Ink and secondary text | `#30251F`, `#67564B` | `#F2E9DD`, `#C9B6A7` |
+| Clay accent | `#8B402B` | `#E8A98A` |
+| Pass and improvement text | `#35533D` | `#B5D0AC` |
+| Failure and regression text | `#8B372E` | `#F1B4A7` |
+| Incomplete comparison text | `#775019` | `#EFCB88` |
+| Chart marks for pass, fail, and error | `#517557`, `#A14335`, `#8B5C23` | `#A0BD97`, `#DC8B7D`, `#D5AD67` |
 
 Use Georgia for headings and the wordmark, the system sans-serif for tables and controls, and a system monospace for case identifiers and captured evidence. Fonts and styles are available offline.
 
@@ -46,7 +54,7 @@ Run the preview from the repository root after installing the harness requiremen
 python examples/pomona-preview/render.py
 ```
 
-Open `artifacts/pomona-preview.html` in a browser. The synthetic preview shows a review regression with the failing evidence expanded, a passing coding suite with no baseline, and a skipped docs suite. The metrics table shows the current and baseline denominators. On narrow screens, scroll the tables horizontally to see the remaining columns.
+Open `artifacts/pomona-preview.html` in a browser. The synthetic preview shows a review regression with the failing evidence expanded, a passing coding suite with no baseline, and a skipped docs suite. The metrics table shows the current and baseline denominators. Use **Metric catalog** to inspect the definition behind each listed metric. On narrow screens, scroll the tables horizontally to see the remaining columns.
 
 ![Pomona preview with suite outcomes, a historical regression, and failing case evidence](pomona-preview.png)
 

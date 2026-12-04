@@ -19,6 +19,7 @@ const run = {
 
 test('shows expected suites and the same baseline delta as the dashboard', () => {
   const body = formatResults(run, suites, baseline, 'https://github.com/org/harness', 123);
+  assert.match(body, /^### Pomona evaluation results$/m);
   assert.match(body, /\| coding \| Error \|/);
   assert.match(body, /\| docs \| Missing \|/);
   assert.match(body, /50\.0% \(1\/2\).*Regression.*-50\.0 pp/);
