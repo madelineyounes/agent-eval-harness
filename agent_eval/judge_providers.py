@@ -105,7 +105,7 @@ def ollama_chat(url, model, messages, temperature, *, schema=None):
     if schema is not None:
         payload["format"] = schema
     result = post("Ollama", url, {}, payload, timeout=120)
-    if result.get("done") is not True or result.get("done_reason") not in (None, "stop"):
+    if not isinstance(result, dict) or result.get("done") is not True or result.get("done_reason") not in (None, "stop"):
         raise ValueError("Ollama response did not complete")
     return result
 
