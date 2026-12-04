@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from agent_eval.judge_providers import PROVIDERS
+from agent_eval.judge_providers import PROVIDERS, validate_temperature
 from agent_eval.metrics import (
     change_scope, code_regret, completion_claim, execution_budget, loop_detection, patch_verification, response_expectations,
     review_findings, tool_call_contract, verifier_integrity,
@@ -48,6 +48,7 @@ class JudgeMetric:
     rubric_version: str
     rubric: str
     documentation: dict[str, str] | None = None
+    temperature: float | None = None
     type = "llm-judge"
     modes = ("live",)
 
@@ -103,7 +104,7 @@ def parse_metric(data):
             raise ValueError("expected must contain JSON-compatible values") from error
         return DeterministicMetric(metric_id, version, evaluator, expected, documentation)
     if kind == "llm-judge":
-        if data.keys() - common - {"provider", "model", "threshold", "rubric_version", "rubric"}:
+        if data.keys() - common - {"provider", "model", "threshold", "rubric_version", "rubric", "temperature"}:
             raise ValueError("Unknown LLM judge metric field")
         provider = required_text(data, "provider")
         if provider not in PROVIDERS:
@@ -112,7 +113,8 @@ def parse_metric(data):
         if type(threshold) not in (int, float) or not 0 <= threshold <= 1:
             raise ValueError("threshold must be between 0 and 1")
         return JudgeMetric(metric_id, version, provider, required_text(data, "model"), threshold,
-                           required_text(data, "rubric_version"), required_text(data, "rubric"), documentation)
+                           required_text(data, "rubric_version"), required_text(data, "rubric"), documentation,
+                           validate_temperature(data.get("temperature"), "Judge temperature"))
     raise ValueError("type must be deterministic or llm-judge")
 
 

@@ -4,6 +4,7 @@ from math import isfinite
 
 from agent_eval.captures import captured_agent_model
 from agent_eval.goldens import nonempty
+from agent_eval.judge_providers import validate_temperature
 
 
 HARBOR_VERSION = "0.23.0"
@@ -112,4 +113,10 @@ def import_trial(result, trajectory):
     }
     if model := captured_agent_model(run):
         run["agent_model"] = model
+    trajectory_agent = trajectory.get("agent")
+    if isinstance(trajectory_agent, dict) and trajectory_agent.get("name") == "terminus-2":
+        extra = record(trajectory_agent.get("extra") or {}, "ATIF agent extra")
+        requested = validate_temperature(extra.get("temperature"), "Harbor agent temperature")
+        if requested is not None:
+            run["agent_temperature"] = {"requested": requested, "effective": None}
     return run

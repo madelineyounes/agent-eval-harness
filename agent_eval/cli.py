@@ -8,13 +8,13 @@ from pathlib import Path
 from agent_eval.calibration import calibrate, draft_metric
 from agent_eval.captures import use_saved_runs
 from agent_eval.dashboard import dashboard_command
-from agent_eval.docs_adapter import capture_docs
+from agent_eval.docs_adapter import capture_docs, docs_generator
 from agent_eval.goldens import SPLITS, draft, draft_document, load_dataset, promote, read, write_proposal
 from agent_eval.harbor_import import import_trial
 from agent_eval.history import (
     DEFAULT_DATABASE, comparison_key, evaluation_metadata, history_command, same_location, save_report,
 )
-from agent_eval.judge_providers import PROVIDERS, make_judge
+from agent_eval.judge_providers import PROVIDERS, make_judge, validate_temperature
 from agent_eval.metric_config import DEFAULT_DIRECTORY, EVALUATORS, DeterministicMetric, JudgeMetric, load_metrics
 from agent_eval.metrics import code_regret, trajectory_quality
 from agent_eval.operations import tool_call_count
@@ -25,7 +25,7 @@ EXIT_CODES = {"pass": 0, "fail": 1, "error": 2}
 
 
 def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="replay",
-                   judge=None, judge_provider=None, judge_model=None, judge_threshold=None, repeats=1):
+                   judge=None, judge_provider=None, judge_model=None, judge_threshold=None, judge_temperature=None, repeats=1):
     if not isinstance(suite, dict):
         raise ValueError("Suite must be a JSON object")
     cases = suite.get("cases")
@@ -43,6 +43,8 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             raise ValueError(f"Metric {metric!r} requires --mode live")
 
     report["selected_metrics"] = list(dict.fromkeys(metrics))
+    if judge_temperature is not None and not any(isinstance(definitions[metric], JudgeMetric) for metric in metrics):
+        raise ValueError("--judge-temperature requires a selected LLM judge metric")
     metadata = report["metric_metadata"] = {}
     for metric in report["selected_metrics"]:
         definition = definitions[metric]
@@ -57,15 +59,19 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             threshold = judge_threshold if judge_threshold is not None else definition.threshold
             if not isinstance(model, str) or not model.strip() or not 0 <= threshold <= 1:
                 raise ValueError("Judge requires a model and threshold between 0 and 1")
+            requested = definition.temperature if judge_temperature is None else judge_temperature
+            maximum = {"openai": 2, "anthropic": 1}.get(provider)
+            requested = validate_temperature(requested, f"{provider} judge temperature", maximum)
             metadata[metric]["judge"] = {
                 "provider": provider, "model": model, "threshold": threshold,
                 "rubric_version": definition.rubric_version, "repeats": repeats,
+                "temperature": {"requested": requested, "effective": None},
             }
     judges = {}
     for metric, entry in metadata.items():
         if info := entry.get("judge"):
             judges[metric] = judge if judge is not None else make_judge(
-                info["provider"], info["model"], definitions[metric].rubric
+                info["provider"], info["model"], definitions[metric].rubric, temperature=info["temperature"]["requested"]
             )
     if "dataset_version" in suite:
         report["dataset_version"] = suite["dataset_version"]
@@ -114,6 +120,17 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             results[metric] = {**result, "metric_type": definition.type, "metric_version": definition.version}
             if EXIT_CODES[result["status"]] > EXIT_CODES[report["status"]]:
                 report["status"] = result["status"]
+    effective_temperatures = {}
+    for metric in judges:
+        by_case = {
+            case["id"]: [repeat.get("effective_temperature") for repeat in case["metrics"][metric].get("repeats", [])]
+            for case in report["cases"]
+        }
+        observed = {temperature for samples in by_case.values() for temperature in samples}
+        if len(observed) == 1 and None not in observed and all(by_case.values()):
+            metadata[metric]["judge"]["temperature"]["effective"] = next(iter(observed))
+        if observed - {None}:
+            effective_temperatures[metric] = by_case
     report["summary"] = summarize(report["cases"], report["selected_metrics"], suite.get("sampling"))
     for metric in report["selected_metrics"]:
         definition = definitions[metric]
@@ -124,6 +141,10 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
                     for metric in report["selected_metrics"]}
         for metric in judges:
             settings[metric].update(metadata[metric]["judge"])
+            if settings[metric]["temperature"]["requested"] is None:
+                del settings[metric]["temperature"]
+            if metric in effective_temperatures:
+                settings[metric]["effective_temperatures"] = effective_temperatures[metric]
         evaluation = report["evaluation"]
         evaluation["comparison_key"] = comparison_key(suite, settings, mode, evaluation["split"], evaluation.get("adapter"))
 
@@ -314,10 +335,13 @@ def main(argv=None):
     parser.add_argument("--repeats", type=int, default=1, help="Number of scores to request for each stochastic metric.")
     parser.add_argument("--mode", choices=("replay", "live"), default="replay", help="Enable a live judge in live mode.")
     parser.add_argument("--run-file", type=Path, help="Load fixed runs from a saved evaluation report.")
-    parser.add_argument("--adapter", choices=("mock-docs",), help="Capture one new run per case with a live adapter.")
+    parser.add_argument("--adapter", choices=("mock-docs", "ollama-docs"), help="Capture one new run per case with a live adapter.")
+    parser.add_argument("--agent-model", help="Model for the ollama-docs adapter, overriding suite agent.model.")
+    parser.add_argument("--agent-temperature", type=float, help="Override suite agent.temperature for ollama-docs.")
     parser.add_argument("--judge-provider", choices=PROVIDERS, help="Override the provider in the YAML judge definition.")
     parser.add_argument("--judge-model", help="Override the model in the YAML judge definition.")
     parser.add_argument("--judge-threshold", type=float, help="Minimum mean trajectory judge score to pass.")
+    parser.add_argument("--judge-temperature", type=float, help="Override temperature for selected LLM judge metrics.")
     parser.add_argument("--report", type=Path, help="Write the evaluation report as JSON.")
     history = parser.add_mutually_exclusive_group()
     history.add_argument("--history-db", type=Path, default=DEFAULT_DATABASE,
@@ -340,6 +364,8 @@ def main(argv=None):
         parser.error("--repeats must be a positive integer")
     if args.adapter and (args.mode != "live" or args.run_file is not None):
         parser.error("--adapter requires --mode live and cannot be used with --run-file")
+    if (args.agent_model is not None or args.agent_temperature is not None) and args.adapter != "ollama-docs":
+        parser.error("--agent-model and --agent-temperature require --adapter ollama-docs")
     database = None if args.no_history else args.history_db
     try:
         validate_output(args, database)
@@ -357,12 +383,15 @@ def main(argv=None):
         suite = load_dataset(args.dataset, args.split) if args.dataset is not None else read(args.suite)
         if args.run_file is not None:
             suite = use_saved_runs(suite, json.loads(args.run_file.read_text(encoding="utf-8")))
-        if args.adapter == "mock-docs":
-            suite = capture_docs(suite)
+        if args.adapter:
+            generate = None
+            if args.adapter == "ollama-docs":
+                generate = docs_generator(suite.get("agent", {}), args.agent_model, args.agent_temperature)
+            suite = capture_docs(suite, generate=generate)
         evaluate_suite(
             suite, args.metric, report, definitions=load_metrics(args.metrics_dir), mode=args.mode,
             judge_provider=args.judge_provider, judge_model=args.judge_model,
-            judge_threshold=args.judge_threshold, repeats=args.repeats,
+            judge_threshold=args.judge_threshold, judge_temperature=args.judge_temperature, repeats=args.repeats,
         )
     except (OSError, TypeError, ValueError) as error:
         report.update(status="error", reason=str(error))

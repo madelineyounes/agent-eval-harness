@@ -1,3 +1,13 @@
+from agent_eval.judge_providers import reported_temperature
+
+
+def captured_agent_temperature(run):
+    settings = run.get("agent_temperature") if isinstance(run, dict) else None
+    if isinstance(settings, dict):
+        return {field: reported_temperature(settings.get(field)) for field in ("requested", "effective")}
+    return None
+
+
 def captured_agent_model(run):
     if not isinstance(run, dict):
         return None

@@ -24,7 +24,7 @@ Copy an existing definition to use a different ID or defaults. Change the versio
 
 ## LLM judges
 
-Use `type: llm-judge` with `provider`, `model`, `threshold`, `rubric_version`, and a multiline `rubric`. Judges run in `--mode live`. `--judge-provider`, `--judge-model`, and `--judge-threshold` override the YAML defaults for a run. Supply a model name when changing providers.
+Use `type: llm-judge` with `provider`, `model`, `threshold`, `rubric_version`, and a multiline `rubric`. Judges run in `--mode live`. `--judge-provider`, `--judge-model`, and `--judge-threshold` override the YAML defaults for a run. Supply a model name when changing providers. Set optional `temperature` in the YAML definition or override it with `--judge-temperature` for the selected judges.
 
 **Choose a judge from a different model family than the agent.** This reduces the chance that both models share the same blind spots. Record both model IDs and check the judge's scores against human-labeled traces before relying on them.
 
@@ -55,6 +55,23 @@ python -m agent_eval dashboard artifacts/mixed.json
 ```
 
 The report records each metric's type and effective judge settings in `metric_metadata`. The dashboard shows the assessed model in suite evidence and the judge beside the corresponding metric. Captures without model metadata show **Model unavailable**.
+
+## Set sampling temperature
+
+Choose agent and judge settings independently. Use the docs suite to try a model-backed agent with an Ollama model you have pulled. The adapter performs the fixture's recorded document lookup and asks the agent model to answer from that result.
+
+```sh
+python -m agent_eval --suite datasets/smoke/docs.json --mode live --adapter ollama-docs \
+  --agent-model AGENT_MODEL --agent-temperature 0.4 \
+  --metric trajectory-quality --judge-provider ollama --judge-model JUDGE_MODEL \
+  --judge-temperature 0.1 --report artifacts/docs-sampling.json
+```
+
+You can put `agent.model` and `agent.temperature` in the suite for `ollama-docs`. The corresponding CLI flags override them. The `mock-docs` adapter returns scripted answers. To change the temperature of a captured agent, collect a new run with a model-backed adapter.
+
+Omit temperature in both places to let the provider choose. An explicit zero is sent as zero. OpenAI accepts values from 0 to 2 on supported models and Anthropic accepts values from 0 to 1 on supported models. Ollama receives a nonnegative number in its chat options. A model may reject a setting the provider accepts for other models. Pomona reports the rejection as an error. [OpenAI Responses API](https://developers.openai.com/api/reference/python/resources/responses/methods/create) | [Anthropic parameter support](https://platform.claude.com/docs/en/docs/about-claude/model-deprecations) | [Ollama chat options](https://docs.ollama.com/api/chat)
+
+History and JSON reports keep the agent's setting in `run.agent_temperature` and the judge's setting under `metric_metadata`. Each records a requested value and an effective value when the provider reports it. An effective value of `null` means the provider's resolved setting is unknown at that level. Check the individual judge repeats if values differ. History compatibility accounts for requested and reported temperatures when they are available. [Harbor capture](../examples/harbor-v1/)
 
 ## Document a catalog entry
 
