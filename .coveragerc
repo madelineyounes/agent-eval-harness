@@ -1,0 +1,10 @@
+[run]
+branch = True
+patch = subprocess
+relative_files = True
+source = .
+
+[report]
+include = agent_eval/*
+fail_under = 78
+show_missing = True

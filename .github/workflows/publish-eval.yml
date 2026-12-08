@@ -1,0 +1,78 @@
+name: Publish evaluation results
+
+on:
+  workflow_run:
+    workflows: [PR checks]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  archive:
+    if: >-
+      github.event.workflow_run.path == '.github/workflows/tests.yml' &&
+      (github.event.workflow_run.event == 'pull_request' ||
+        ((github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
+          github.event.workflow_run.head_branch == github.event.repository.default_branch))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    outputs:
+      snapshot: ${{ steps.snapshot.outputs.result }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: artifact
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              ...context.repo, run_id: run.id, name: `eval-results-${run.run_attempt}`,
+            });
+            return artifacts.some((artifact) => !artifact.expired);
+      - uses: actions/download-artifact@v4
+        if: steps.artifact.outputs.result == 'true'
+        with:
+          name: eval-results-${{ github.event.workflow_run.run_attempt }}
+          path: ${{ runner.temp }}/eval-results
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - id: snapshot
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { join } = require('node:path');
+            const { readSnapshot } = require('./scripts/publish_eval.cjs');
+            return readSnapshot(join(process.env.RUNNER_TEMP, 'eval-results', 'eval-results.json'));
+      - uses: actions/github-script@v8
+        env:
+          EVAL_SNAPSHOT: ${{ steps.snapshot.outputs.result }}
+        with:
+          script: |
+            const { archiveSnapshot } = require('./scripts/publish_eval.cjs');
+            await archiveSnapshot(github, context, JSON.parse(process.env.EVAL_SNAPSHOT));
+
+  comment:
+    needs: archive
+    if: ${{ !cancelled() && github.event.workflow_run.event == 'pull_request' && needs.archive.outputs.snapshot != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: eval-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@v8
+        env:
+          EVAL_SNAPSHOT: ${{ needs.archive.outputs.snapshot }}
+        with:
+          script: |
+            const { publishComment } = require('./scripts/publish_eval.cjs');
+            await publishComment(github, context, JSON.parse(process.env.EVAL_SNAPSHOT));

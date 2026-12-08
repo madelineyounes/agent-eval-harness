@@ -3,34 +3,185 @@ name: PR checks
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Smoke suites to run on GitHub
+        default: all
+        type: choice
+        options: [all, review, coding, docs]
 
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  tests:
+  quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Run tests
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install dependencies
+        id: dependencies
+        run: python -m pip install -r requirements-ci.txt
+      - name: Check commit messages and whitespace
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          python -m pip install -r requirements.txt
-          python -m unittest discover -s tests -v
-      - name: Replay review cases
-        run: python -m agent_eval --suite datasets/smoke/review.json --report artifacts/review.json
-      - name: Replay coding cases
-        run: python -m agent_eval --suite datasets/smoke/coding.json --report artifacts/coding.json
-      - name: Replay documentation cases
-        run: python -m agent_eval --suite datasets/smoke/docs.json --report artifacts/docs.json
+          python -m scripts.check_commit_messages "$BASE_SHA" "$HEAD_SHA"
+          git diff --check "$BASE_SHA...$HEAD_SHA"
+      - name: Lint Python
+        run: ruff check .
+      - name: Check for duplicate Python code
+        run: python -m pylint --disable=all --enable=duplicate-code --min-similarity-lines=12 --reports=no --score=no agent_eval scripts
+      - name: Lint workflows
+        run: docker run --rm --volume "$GITHUB_WORKSPACE:/repo:ro" --workdir /repo rhysd/actionlint:1.7.12
+      - name: Run Python tests with branch coverage
+        run: |
+          mkdir -p artifacts
+          python -m coverage erase
+          python -m coverage run -m unittest discover -s tests -v
+          python -m coverage combine
+          python -m coverage xml -o artifacts/coverage.xml --fail-under=0
+          python -m coverage report
+      - name: Require coverage of changed Python lines
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: diff-cover artifacts/coverage.xml --compare-branch "$BASE_SHA" --fail-under=85
+      - name: Test GitHub results publisher with coverage
+        run: >-
+          node --experimental-test-coverage --test-coverage-include=scripts/publish_eval.cjs
+          --test-coverage-lines=80 --test-coverage-branches=70 --test-coverage-functions=80
+          --test tests/test_publish_eval.cjs
+      - name: Replay smoke suites
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        env:
+          CLOUD_SUITE: ${{ inputs.suite }}
+        run: |
+          case "$CLOUD_SUITE" in
+            ''|all) suites=(review coding docs) ;;
+            review|coding|docs) suites=("$CLOUD_SUITE") ;;
+            *) echo "Unknown smoke suite $CLOUD_SUITE" >&2; exit 2 ;;
+          esac
+          status=0
+          for suite in "${suites[@]}"; do
+            python -m agent_eval --suite "datasets/smoke/$suite.json" \
+              --history-db artifacts/smoke-history.sqlite3 --report "artifacts/$suite.json" || status=1
+          done
+          exit "$status"
+      - name: Read archived evaluation baseline
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && github.event_name == 'pull_request' }}
+        uses: actions/github-script@v8
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        with:
+          script: |
+            const { writeFileSync } = require('node:fs');
+            const { join } = require('node:path');
+            try {
+              const { data } = await github.rest.repos.getContent({ ...context.repo, ref: 'eval-history',
+                path: `baselines/${process.env.BASE_SHA}.json` });
+              writeFileSync(join(process.env.RUNNER_TEMP, 'eval-baseline.json'), Buffer.from(data.content, 'base64'));
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+      - name: Render evaluation dashboard
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          baseline=()
+          if [[ -n "$BASE_SHA" ]]; then
+            baseline=(--base-revision "$BASE_SHA" --baseline-archive "$RUNNER_TEMP/eval-baseline.json")
+          fi
+          python -m agent_eval dashboard artifacts/review.json artifacts/coding.json artifacts/docs.json \
+            --history-db artifacts/smoke-history.sqlite3 --markdown artifacts/eval-summary.md \
+            --snapshot artifacts/eval-results.json "${baseline[@]}"
+          cat artifacts/eval-summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Upload evaluation reports
         if: success() || failure()
         uses: actions/upload-artifact@v4
         with:
           name: replay-reports
-          path: artifacts/*.json
+          path: |
+            artifacts/review.json
+            artifacts/coding.json
+            artifacts/docs.json
+            artifacts/dashboard.html
+            artifacts/eval-summary.md
+            artifacts/coverage.xml
           if-no-files-found: ignore
+      - name: Upload results for publishing
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results-${{ github.run_attempt }}
+          path: artifacts/eval-results.json
+          if-no-files-found: ignore
+
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      harbor: ${{ steps.paths.outputs.harbor }}
+      pagination: ${{ steps.paths.outputs.pagination }}
+    steps:
+      - uses: actions/checkout@v6
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          harbor=$(git diff --name-only "$BASE_SHA" HEAD -- .github/workflows/tests.yml .github/workflows/harbor-example.yml agent_eval/harbor_import.py examples/harbor-v1 requirements.txt)
+          pagination=$(git diff --name-only "$BASE_SHA" HEAD -- .github/workflows/tests.yml .github/workflows/isolated-pagination.yml examples/pagination-v1)
+          if [[ -n "$harbor" ]]; then echo 'harbor=true' >> "$GITHUB_OUTPUT"; fi
+          if [[ -n "$pagination" ]]; then echo 'pagination=true' >> "$GITHUB_OUTPUT"; fi
+
+  harbor:
+    needs: changes
+    if: needs.changes.outputs.harbor == 'true'
+    uses: ./.github/workflows/harbor-example.yml
+
+  pagination:
+    needs: changes
+    if: needs.changes.outputs.pagination == 'true'
+    uses: ./.github/workflows/isolated-pagination.yml
+
+  tests:
+    needs: [quality, changes, harbor, pagination]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all applicable checks
+        env:
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          HARBOR_RESULT: ${{ needs.harbor.result }}
+          HARBOR_REQUIRED: ${{ needs.changes.outputs.harbor }}
+          PAGINATION_RESULT: ${{ needs.pagination.result }}
+          PAGINATION_REQUIRED: ${{ needs.changes.outputs.pagination }}
+        run: |
+          [[ "$QUALITY_RESULT" == success && "$CHANGES_RESULT" == success ]]
+          [[ "$HARBOR_RESULT" == success || ( "$HARBOR_RESULT" == skipped && "$HARBOR_REQUIRED" != true ) ]]
+          [[ "$PAGINATION_RESULT" == success || ( "$PAGINATION_RESULT" == skipped && "$PAGINATION_REQUIRED" != true ) ]]

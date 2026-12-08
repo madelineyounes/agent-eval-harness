@@ -21,6 +21,46 @@ python -m agent_eval --suite datasets/demo/coding-failure.json --report artifact
 
 The demonstration exits with `1`. The captured agent claimed completion after a fix check passed and an existing behavior check failed. The report shows failures for both the patch and the completion claim.
 
+### Local run history
+
+Each evaluation records its result in `artifacts/eval-history.sqlite3` in the current directory, including passing runs, failed checks, and setup errors. Use `--history-db PATH` to share a database across checkouts or `--no-history` to skip recording. The database stores the full report, including any captured agent responses and tool traces.
+
+`--report PATH` also writes the same result as JSON for inspection or replay. Each metric summary shows the number of scored cases, their mean, and their sample standard deviation. The deviation is `null` when fewer than two cases have a score. A judge metric's per-case deviation still measures variation across repeated scores of that case.
+
+To rebuild local history, import saved JSON reports. Importing the same report again keeps one database entry. Older reports appear in the database without a comparison key.
+
+```sh
+python -m agent_eval history import artifacts/review.json artifacts/coding.json
+```
+
+### View the evaluation dashboard
+
+Render one or more saved reports and open `artifacts/dashboard.html` in a browser. Use the same `--history-db` path you used for evaluation when you set a custom database location.
+
+```sh
+python -m agent_eval dashboard artifacts/review.json artifacts/coding.json artifacts/docs.json
+```
+
+The dashboard uses the latest earlier compatible run in the database as the baseline. Compatibility depends on the dataset, case definitions, and metric settings. Open a suite section to inspect failed checks, repeat judge results, or recent compatible runs. Use `--markdown PATH` to save the summary tables as Markdown.
+
+In GitHub Actions, PR checks attach the dashboard and JSON reports to `replay-reports`. The publishing workflow archives aggregate results by run and attempt under `runs/` on the `eval-history` branch and posts one results comment per PR.
+
+Runs on `main` with results for all smoke suites also publish a baseline under `baselines/<commit>.json`. PR dashboards and comments show changes against the exact base commit when it has compatible results. They identify missing or incompatible baselines explicitly. After an automated merge, the merge workflow requests a run on `main` to establish its baseline. You can also run **PR checks** on `main` manually to establish the first baseline.
+
+To use a GitHub baseline locally, download its JSON from `eval-history` and pass it to the dashboard with `--baseline-archive PATH --base-revision SHA`. The archive includes aggregate statistics and hashed case identifiers with their metric outcomes. Full responses and tool traces stay in the evaluation report.
+
+### Run evaluations in GitHub Actions
+
+Open **Actions → PR checks → Run workflow** on `main`. Select `all`, `review`, `coding`, or `docs`. GitHub runs the evaluation after you close your browser. The smoke suites replay saved captures and run without provider credentials or prompts.
+
+You can also queue a run from the GitHub CLI.
+
+```sh
+gh workflow run tests.yml --ref main -f suite=review
+```
+
+Open the completed run to find the dashboard and JSON reports in `replay-reports`. The publisher archives results even for a single suite. Select `all` to produce a comparison baseline for that commit.
+
 ## Labeled PR review example
 
 The [catalog review example](examples/review-v1) pairs clean and defective PR diffs with free-text reviews and finding labels. Its control report shows how replay counts a missed defect, an unsupported finding, and a duplicate.
@@ -108,3 +148,21 @@ The current CLI scores captured verifier outcomes. The [spec](docs/spec.md) desc
 ## Contributing
 
 Work on a branch and use a PR for each change. For behavior changes, include the failing test output and the passing test output in the PR description. Keep explanations in user-facing docs and use descriptive names in code, tests, and workflows.
+
+The required `tests` check runs Ruff, Python duplication detection, workflow lint, unit tests, and smoke replays. It also requires the Harbor and isolated pagination checks when their inputs change. Python coverage includes CLI subprocesses. It requires at least 78% combined statement and branch coverage in `agent_eval` and 85% line coverage for changed lines in each PR. The results publisher requires 80% line and function coverage and 70% branch coverage.
+
+Use a descriptive commit subject of at most 100 characters. Leave a blank line before an optional body and squash fixup commits before opening the PR for merge. The check also rejects whitespace errors in the PR diff.
+
+After the checks pass, GitHub Actions squash-merges ready PRs from branches in this repository. The workflow verifies that the PR still points to the checked commit and respects the `main` ruleset. Fork PRs use the regular review and merge flow.
+
+To run Python lint and measure coverage locally, install the CI dependencies and run the checks from the repository root.
+
+```sh
+python -m pip install -r requirements-ci.txt
+ruff check .
+python -m pylint --disable=all --enable=duplicate-code --min-similarity-lines=12 --reports=no --score=no agent_eval scripts
+python -m coverage erase
+python -m coverage run -m unittest discover -s tests -v
+python -m coverage combine
+python -m coverage report
+```

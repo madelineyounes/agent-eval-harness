@@ -1,13 +1,17 @@
 import argparse
 import json
+import sqlite3
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 from agent_eval.calibration import calibrate, draft_metric
 from agent_eval.captures import use_saved_runs
+from agent_eval.dashboard import dashboard_command
 from agent_eval.docs_adapter import capture_docs
 from agent_eval.goldens import SPLITS, draft, draft_document, load_dataset, promote, read, write_proposal
 from agent_eval.harbor_import import import_trial
+from agent_eval.history import DEFAULT_DATABASE, comparison_key, evaluation_metadata, history_command, save_report
 from agent_eval.judge_providers import PROVIDERS, make_judge
 from agent_eval.metric_config import DEFAULT_DIRECTORY, EVALUATORS, JudgeMetric, load_metrics
 from agent_eval.metrics import trajectory_quality
@@ -94,6 +98,11 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             if EXIT_CODES[result["status"]] > EXIT_CODES[report["status"]]:
                 report["status"] = result["status"]
     report["summary"] = summarize(report["cases"], report["selected_metrics"], suite.get("sampling"))
+    if "evaluation" in report:
+        settings = {metric: asdict(definitions[metric]) for metric in report["selected_metrics"]}
+        for metric, (_, model, threshold, provider) in judges.items():
+            settings[metric].update(model=model, threshold=threshold, provider=provider, repeats=repeats)
+        report["evaluation"]["comparison_key"] = comparison_key(suite, settings, mode)
 
 
 def golden_command(command, argv):
@@ -187,6 +196,10 @@ def main(argv=None):
         return calibration_command(argv[0], argv[1:])
     if argv and argv[0] == "import-harbor":
         return harbor_command(argv[1:])
+    if argv and argv[0] == "dashboard":
+        return dashboard_command(argv[1:])
+    if argv and argv[0] == "history":
+        return history_command(argv[1:])
     parser = argparse.ArgumentParser(description="Evaluate captured coding-agent and PR review runs.")
     parser.add_argument("--list-metrics", action="store_true", help="List metric IDs, types, and supported modes.")
     parser.add_argument("--metrics-dir", type=Path, default=DEFAULT_DIRECTORY, help="Directory of YAML metric definitions.")
@@ -203,6 +216,10 @@ def main(argv=None):
     parser.add_argument("--judge-model", help="Override the model in the YAML judge definition.")
     parser.add_argument("--judge-threshold", type=float, help="Minimum mean trajectory judge score to pass.")
     parser.add_argument("--report", type=Path, help="Write the evaluation report as JSON.")
+    history = parser.add_mutually_exclusive_group()
+    history.add_argument("--history-db", type=Path, default=DEFAULT_DATABASE,
+                         help=f"SQLite run history path (default: {DEFAULT_DATABASE.as_posix()}).")
+    history.add_argument("--no-history", action="store_true", help="Skip writing local run history.")
     args = parser.parse_args(argv)
     if args.list_metrics:
         try:
@@ -223,7 +240,11 @@ def main(argv=None):
     if args.report and args.report.resolve().is_relative_to(args.metrics_dir.resolve()) and args.report.suffix in (".yaml", ".yml"):
         parser.error("Report path must be outside the YAML metric definitions")
 
-    report = {"schema_version": 1, "mode": args.mode, "status": "pass", "cases": []}
+    database = None if args.no_history else args.history_db
+    report = {
+        "schema_version": 1, "mode": args.mode, "status": "pass", "cases": [],
+        "evaluation": evaluation_metadata(args.dataset or args.suite, "dataset" if args.dataset else "suite", args.split),
+    }
     try:
         suite = load_dataset(args.dataset, args.split) if args.dataset is not None else read(args.suite)
         if args.run_file is not None:
@@ -240,6 +261,10 @@ def main(argv=None):
 
     if args.report is not None:
         try:
+            if database and (args.report.resolve() == database.resolve() or
+                             (args.report.exists() and database.exists() and args.report.samefile(database))):
+                print("Report path refers to the history database", file=sys.stderr)
+                return 2
             if args.dataset and args.report.resolve().is_relative_to(args.dataset.resolve()):
                 print("Report path must be outside the active dataset", file=sys.stderr)
                 return 2
@@ -253,6 +278,13 @@ def main(argv=None):
             args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         except OSError as error:
             print(f"Could not write report: {error}", file=sys.stderr)
+            return 2
+
+    if database is not None:
+        try:
+            save_report(database, report)
+        except (OSError, sqlite3.Error) as error:
+            print(f"Could not store run history: {error}", file=sys.stderr)
             return 2
 
     if "reason" in report:

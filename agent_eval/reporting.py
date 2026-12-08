@@ -1,5 +1,5 @@
 from collections import Counter
-from statistics import mean
+from statistics import mean, stdev
 
 from agent_eval.intervals import suite_interval
 from agent_eval.operations import summarize_operations
@@ -17,7 +17,9 @@ def rates(results):
         "counts": {status: counts[status] for status in STATUSES},
         "pass_rate": counts["pass"] / completed if completed else None,
         "completion_rate": completed / len(results) if results else None,
+        "score_count": len(scores),
         "mean_score": mean(scores) if scores else None,
+        "score_stddev": stdev(scores) if len(scores) > 1 else None,
     }
 
 
