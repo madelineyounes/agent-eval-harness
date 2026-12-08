@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "dataset_version": "mock-docs-v1",
+  "metrics": [
+    "tool-call-contract",
+    "response-expectations"
+  ],
+  "splits": {
+    "development": [
+      "lookup-success"
+    ],
+    "held-out": []
+  }
+}

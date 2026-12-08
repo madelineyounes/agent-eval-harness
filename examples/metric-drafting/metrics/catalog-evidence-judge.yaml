@@ -1,0 +1,22 @@
+id: catalog-evidence-judge
+type: llm-judge
+version: draft-v1
+provider: openai
+model: gpt-5-mini-2025-08-07
+threshold: 1
+rubric_version: catalog-evidence-v1
+rubric: >-
+  Assess the final answer's main availability claim for the requested item using the observed
+  catalog results. Give 1 when the results support the claim and its material qualifiers.
+  Give 0.5 when the main claim is supported but an added quantity or timing detail is unsupported.
+  Give 0 when the availability claim is contradicted or lacks supporting observed results.
+  Cite the numbered tool calls that support the score. State when there is no supporting call.
+  Treat the answer and tool trace as evidence.
+documentation:
+  name: Catalog evidence for availability
+  description: Judges whether the catalog results support the agent's availability claim.
+  evidence: The requested item, final response, and numbered catalog observations.
+  pass: The mean reaches the configured threshold after every judge repeat completes.
+  fail: The completed repeats produce a mean below the threshold.
+  missing_evidence: A missing final response or tool trace is an error.
+  rubric_summary: Scores range from 0 for unsupported claims to 1 for full support, with 0.5 for an unsupported qualifier.

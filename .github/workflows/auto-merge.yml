@@ -23,8 +23,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Squash-merge the checked commit
-        shell: bash
+      - name: Merge the verified pull request
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}

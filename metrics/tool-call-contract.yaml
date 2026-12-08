@@ -2,3 +2,10 @@ id: tool-call-contract
 type: deterministic
 version: "1"
 evaluator: tool-call-contract
+documentation:
+  name: Tool call contract
+  description: Checks whether the recorded tool calls followed the case's contract.
+  evidence: Recorded tool names and arguments, required calls, forbidden tools, and any required call order.
+  pass: All required calls occurred in the specified order when needed, and no forbidden tools ran.
+  fail: A required call was missing or out of order, or a forbidden tool ran.
+  missing_evidence: An absent trace or invalid call specification produces an error.

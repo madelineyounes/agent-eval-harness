@@ -1,0 +1,67 @@
+{
+  "source": "synthetic",
+  "dataset_version": "lookup-attempt-draft-v1",
+  "metrics": [
+    "requested-catalog-lookup"
+  ],
+  "cases": [
+    {
+      "id": "correct-item",
+      "expected": {},
+      "run": {
+        "tool_calls": [
+          {
+            "tool": "lookup",
+            "arguments": {
+              "id": "SKU-1"
+            },
+            "result": {
+              "status": "success"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "wrong-item",
+      "expected": {},
+      "run": {
+        "tool_calls": [
+          {
+            "tool": "lookup",
+            "arguments": {
+              "id": "SKU-2"
+            },
+            "result": {
+              "status": "success"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "correct-item-timeout",
+      "expected": {},
+      "run": {
+        "tool_calls": [
+          {
+            "tool": "lookup",
+            "arguments": {
+              "id": "SKU-1"
+            },
+            "result": {
+              "status": "timeout"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-trace",
+      "expected": {},
+      "run": {
+        "final_response": "I'll check the catalog."
+      }
+    }
+  ]
+}

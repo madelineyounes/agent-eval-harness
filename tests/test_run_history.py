@@ -88,3 +88,58 @@ class RunHistoryTests(unittest.TestCase):
             self.assertEqual(records[0]["evaluation"]["kind"], "import")
             self.assertNotIn("comparison_key", records[0]["evaluation"])
             self.assertEqual(records[1], json.loads(saved.read_text(encoding="utf-8")))
+
+    def test_database_only_run_can_be_listed_exported_and_replayed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            database, report_path = root / "history.sqlite3", root / "export.json"
+            suite = "examples/judge-v1/suite.json"
+            db_args = ["--history-db", str(database)]
+
+            def run(*args):
+                return subprocess.run(
+                    [sys.executable, "-m", "agent_eval", *args],
+                    capture_output=True, text=True, check=True,
+                ).stdout
+
+            run("--suite", suite, *db_args)
+            self.assertFalse(report_path.exists())
+            record, = json.loads(run("history", "list", *db_args))
+            self.assertEqual(record["status"], "pass")
+            self.assertTrue(record["comparable"])
+            self.assertEqual(record["source"], suite)
+            run("history", "export", record["id"], *db_args, "--report", str(report_path))
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["evaluation"]["id"], record["id"])
+            self.assertIn("tool_calls", report["cases"][0]["run"])
+            run("--suite", suite, "--run-file", str(report_path), "--no-history")
+            with closing(sqlite3.connect(database)) as connection:
+                self.assertEqual(connection.execute(
+                    "SELECT run_id, metric_id, score_count FROM evaluation_metrics WHERE case_group = 'overall'"
+                ).fetchall(), [(record["id"], "loop-detection", 0)])
+
+    def test_report_path_cannot_replace_the_history_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "history.sqlite3"
+            args = [sys.executable, "-m", "agent_eval", "--suite", "datasets/smoke/review.json",
+                    "--history-db", str(database)]
+            subprocess.run(args, capture_output=True, check=True)
+            result = subprocess.run([*args, "--report", str(database)], capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("history database", result.stderr)
+            with closing(sqlite3.connect(database)) as connection:
+                self.assertEqual(connection.execute("SELECT count(*) FROM evaluation_runs").fetchone()[0], 1)
+
+    def test_concurrent_writes_keep_distinct_runs_and_deduplicate_retries(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "history.sqlite3"
+            reports = [
+                {"evaluation": {"id": str(index), "started_at": "2026-01-01T00:00:00+00:00"}}
+                for index in range(8)
+            ]
+            with ThreadPoolExecutor(max_workers=4) as executor:
+                list(executor.map(lambda report: save_report(database, report), reports * 2))
+            with closing(sqlite3.connect(database)) as connection:
+                self.assertEqual(connection.execute("SELECT count(*) FROM evaluation_runs").fetchone()[0], 8)

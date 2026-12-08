@@ -11,6 +11,15 @@ def recorded_number(value):
     return (type(value) is int and value >= 0) or (type(value) is float and isfinite(value) and value >= 0)
 
 
+def tool_call_count(run):
+    telemetry = run.get("telemetry")
+    count = telemetry.get("tool_calls") if isinstance(telemetry, dict) else None
+    if recorded_number(count):
+        return count
+    calls = run.get("tool_calls")
+    return len(calls) if isinstance(calls, list) else None
+
+
 def totals(values, count):
     return {"total": sum(values) if values else None, "observed_cases": len(values), "missing_cases": count - len(values)}
 
@@ -44,9 +53,7 @@ def summarize_operations(cases):
                 timeouts.append(statuses.count("timeout"))
 
         for field in TELEMETRY_FIELDS:
-            value = telemetry.get(field)
-            if field == "tool_calls" and not recorded_number(value) and has_trace:
-                value = len(calls)
+            value = tool_call_count(run) if field == "tool_calls" else telemetry.get(field)
             if recorded_number(value):
                 samples[field].append(value)
 

@@ -1,0 +1,51 @@
+{
+  "source": "synthetic",
+  "dataset_version": "code-regret-v1",
+  "metrics": ["code-regret"],
+  "cases": [
+    {
+      "id": "confirmed-regression",
+      "expected": {},
+      "run": {
+        "merge_commit": "1111111111111111111111111111111111111111",
+        "evidence_cutoff": "2026-12-01",
+        "merge_review": {
+          "verdict": "regretted",
+          "evidence_refs": ["verifier/pagination-regression", "review/confirmed-regression"]
+        }
+      }
+    },
+    {
+      "id": "reviewed-clean-merge",
+      "expected": {},
+      "run": {
+        "merge_commit": "2222222222222222222222222222222222222222",
+        "evidence_cutoff": "2026-12-01",
+        "merge_review": {
+          "verdict": "clear",
+          "evidence_refs": ["review/no-merge-blocking-defect"]
+        }
+      }
+    },
+    {
+      "id": "revert-unrelated-to-correctness",
+      "expected": {},
+      "run": {
+        "merge_commit": "3333333333333333333333333333333333333333",
+        "evidence_cutoff": "2026-12-01",
+        "merge_review": {
+          "verdict": "clear",
+          "evidence_refs": ["revert/product-direction", "review/revert-unrelated-to-defect"]
+        }
+      }
+    },
+    {
+      "id": "missing-evidence",
+      "expected": {},
+      "run": {
+        "merge_commit": "4444444444444444444444444444444444444444",
+        "evidence_cutoff": "2026-12-01"
+      }
+    }
+  ]
+}

@@ -2,7 +2,9 @@ from collections import defaultdict
 from datetime import datetime
 from math import isfinite
 
+from agent_eval.captures import captured_agent_model
 from agent_eval.goldens import nonempty
+from agent_eval.judge_providers import validate_temperature
 
 
 HARBOR_VERSION = "0.23.0"
@@ -99,7 +101,7 @@ def import_trial(result, trajectory):
     )
     final = next((step.get("message") for step in reversed(steps)
                   if step["source"] == "agent" and not step.get("tool_calls") and isinstance(step.get("message"), str)), None)
-    return {
+    run = {
         "id": result["id"], "runner": "harbor", "runner_version": HARBOR_VERSION,
         "trial_name": result["trial_name"], "trial_uri": result.get("trial_uri"),
         "task": result["task_name"], "task_version": result["task_checksum"], "task_id": result.get("task_id"),
@@ -109,3 +111,12 @@ def import_trial(result, trajectory):
                          for check, reward in rewards.items() if reward in (0, 1)},
         "trajectory": trajectory, "tool_calls": calls, "final_response": final, "telemetry": telemetry,
     }
+    if model := captured_agent_model(run):
+        run["agent_model"] = model
+    trajectory_agent = trajectory.get("agent")
+    if isinstance(trajectory_agent, dict) and trajectory_agent.get("name") == "terminus-2":
+        extra = record(trajectory_agent.get("extra") or {}, "ATIF agent extra")
+        requested = validate_temperature(extra.get("temperature"), "Harbor agent temperature")
+        if requested is not None:
+            run["agent_temperature"] = {"requested": requested, "effective": None}
+    return run
