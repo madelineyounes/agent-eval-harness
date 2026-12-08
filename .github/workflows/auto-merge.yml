@@ -23,6 +23,10 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Merge the verified pull request
         env:
           GH_TOKEN: ${{ github.token }}
@@ -34,6 +38,8 @@ jobs:
               [.[] | select(.headRefOid == $sha and .isDraft == false and .isCrossRepository == false)] |
               if length == 1 then .[0].number else empty end')
           if [[ -z "$pr" ]]; then exit 0; fi
+          gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json body > "$RUNNER_TEMP/pomona-pr.json"
+          python3 -m scripts.check_issue_links "$RUNNER_TEMP/pomona-pr.json"
 
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$pr/files" --jq '.[].filename')
           gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$HEAD_SHA"

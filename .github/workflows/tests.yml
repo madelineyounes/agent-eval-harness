@@ -3,7 +3,7 @@ name: PR checks
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   push:
     branches: [main]
   workflow_dispatch:
@@ -45,6 +45,9 @@ jobs:
         run: |
           python -m scripts.check_commit_messages "$BASE_SHA" "$HEAD_SHA"
           git diff --check "$BASE_SHA...$HEAD_SHA"
+      - name: Check issue links
+        if: github.event_name == 'pull_request'
+        run: python -m scripts.check_issue_links "$GITHUB_EVENT_PATH"
       - name: Lint Python
         run: ruff check .
       - name: Check for duplicate code
