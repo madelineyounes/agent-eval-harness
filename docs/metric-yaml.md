@@ -22,7 +22,7 @@ expected:
 
 Copy an existing definition to use a different ID or defaults. Change the version when a rule or threshold changes so saved reports identify the metric that scored them.
 
-## LLM judges
+## Run an LLM judge
 
 Use `type: llm-judge` with `provider`, `model`, `threshold`, `rubric_version`, and a multiline `rubric`. Judges run in `--mode live`. `--judge-provider`, `--judge-model`, and `--judge-threshold` override the YAML defaults for a run. Supply a model name when changing providers.
 
@@ -38,5 +38,27 @@ Use `type: llm-judge` with `provider`, `model`, `threshold`, `rubric_version`, a
 python -m agent_eval --suite examples/judge-v1/suite.json --mode live --metric trajectory-quality --judge-provider ollama --judge-model qwen3.5:9b --repeats 2 --report artifacts/ollama-judge.json
 python -m agent_eval --suite examples/judge-v1/suite.json --mode live --metric trajectory-quality --judge-provider anthropic --judge-model claude-sonnet-4-6 --repeats 2 --report artifacts/claude-judge.json
 ```
+
+### Run the BAML judge
+
+From the repository root, install the optional BAML runtime and generate the Python client. Regenerate the client after editing `baml_src/`.
+
+```bash
+python -m pip install -r requirements-baml.txt
+baml-cli generate
+```
+
+Start Ollama and use a model you have pulled. The BAML judge uses Ollama's OpenAI-compatible endpoint. Run this in Bash to score the bundled trace and write a timestamped report.
+
+```bash
+report="artifacts/baml-judge-$(date +%Y%m%d-%H%M%S).json"
+BAML_LOG=off python -m agent_eval --suite examples/judge-v1/suite.json \
+  --mode live --metric trajectory-quality --judge-backend baml \
+  --judge-provider ollama --judge-model qwen3.5:9b --repeats 2 --report "$report"
+```
+
+Use the provider settings above for OpenAI or Anthropic. By default the harness uses its native judge. Use a separate report for each backend when comparing scores on the same captures.
+
+BAML results record `judge_backend: baml-v1`. Each repeat includes its judge trace ID, duration, model call count, and token usage when the runtime reports them. The original agent trace is available in `cases[].run.tool_calls`.
 
 The `trajectory-decisions` definition grades tool choice, recovery, and stopping. It is available for manual evaluation and rubric calibration. [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) · [Anthropic structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) · [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)

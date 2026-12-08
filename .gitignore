@@ -137,3 +137,4 @@ __marimo__/
 
 .streamlit/secrets.toml
 artifacts/
+/baml_client/

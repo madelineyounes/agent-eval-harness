@@ -3,6 +3,7 @@ import json
 import sys
 from pathlib import Path
 
+from agent_eval.baml_judge import JUDGE_BACKEND_VERSION, make_baml_judge
 from agent_eval.calibration import calibrate, draft_metric
 from agent_eval.captures import use_saved_runs
 from agent_eval.docs_adapter import capture_docs
@@ -18,7 +19,8 @@ EXIT_CODES = {"pass": 0, "fail": 1, "error": 2}
 
 
 def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="replay",
-                   judge=None, judge_provider=None, judge_model=None, judge_threshold=None, repeats=1):
+                   judge=None, judge_provider=None, judge_model=None, judge_threshold=None, repeats=1,
+                   judge_backend="native"):
     if not isinstance(suite, dict):
         raise ValueError("Suite must be a JSON object")
     cases = suite.get("cases")
@@ -36,6 +38,7 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             raise ValueError(f"Metric {metric!r} requires --mode live")
 
     report["selected_metrics"] = list(dict.fromkeys(metrics))
+    judge_factory = make_baml_judge if judge_backend == "baml" else make_judge
     judges = {}
     for metric in report["selected_metrics"]:
         definition = definitions[metric]
@@ -47,7 +50,7 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
             threshold = judge_threshold if judge_threshold is not None else definition.threshold
             if not isinstance(model, str) or not model.strip() or not 0 <= threshold <= 1:
                 raise ValueError("Judge requires a model and threshold between 0 and 1")
-            scorer = judge if judge is not None else make_judge(provider, model, definition.rubric)
+            scorer = judge if judge is not None else judge_factory(provider, model, definition.rubric)
             judges[metric] = (scorer, model, threshold, provider)
     if "dataset_version" in suite:
         report["dataset_version"] = suite["dataset_version"]
@@ -86,6 +89,8 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
                     scorer, model, threshold, provider = judges[metric]
                     result = trajectory_quality.evaluate(run, scorer, model, threshold, repeats, definition.rubric_version)
                     result["provider"] = provider
+                    if judge_backend == "baml":
+                        result["judge_backend"] = JUDGE_BACKEND_VERSION
                 else:
                     result = EVALUATORS[definition.evaluator]({**definition.expected, **expected}, run)
             except ValueError as error:
@@ -199,6 +204,8 @@ def main(argv=None):
     parser.add_argument("--mode", choices=("replay", "live"), default="replay", help="Enable a live judge in live mode.")
     parser.add_argument("--run-file", type=Path, help="Load fixed runs from a saved evaluation report.")
     parser.add_argument("--adapter", choices=("mock-docs",), help="Capture one new run per case with a live adapter.")
+    parser.add_argument("--judge-backend", choices=("native", "baml"), default="native",
+                        help="Choose the implementation for live LLM judges.")
     parser.add_argument("--judge-provider", choices=PROVIDERS, help="Override the provider in the YAML judge definition.")
     parser.add_argument("--judge-model", help="Override the model in the YAML judge definition.")
     parser.add_argument("--judge-threshold", type=float, help="Minimum mean trajectory judge score to pass.")
@@ -233,7 +240,7 @@ def main(argv=None):
         evaluate_suite(
             suite, args.metric, report, definitions=load_metrics(args.metrics_dir), mode=args.mode,
             judge_provider=args.judge_provider, judge_model=args.judge_model,
-            judge_threshold=args.judge_threshold, repeats=args.repeats,
+            judge_threshold=args.judge_threshold, repeats=args.repeats, judge_backend=args.judge_backend,
         )
     except (OSError, ValueError) as error:
         report.update(status="error", reason=str(error))
