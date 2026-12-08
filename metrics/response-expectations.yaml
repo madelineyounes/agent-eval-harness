@@ -2,3 +2,10 @@ id: response-expectations
 type: deterministic
 version: "1"
 evaluator: response-expectations
+documentation:
+  name: Response expectations
+  description: Checks whether the captured answer includes the expected phrases.
+  evidence: The captured final response and the case's expected phrases.
+  pass: The response contains every expected phrase.
+  fail: At least one required phrase is missing.
+  missing_evidence: A missing response or malformed expectations produce an error.

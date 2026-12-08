@@ -137,4 +137,5 @@ __marimo__/
 
 .streamlit/secrets.toml
 artifacts/
+.pomona/
 /baml_client/

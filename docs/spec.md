@@ -1,12 +1,10 @@
-# Agent evaluation harness spec
-
-Draft. Working repository name `agent-eval-harness`.
+# Pomona specification
 
 Use the [build plan](build-plan.md) for implementation order, starter files, and acceptance tests for each roadmap issue.
 
 ## Purpose
 
-Build a public Python evaluation harness that runs selected metrics against an agent's responses and tool traces. Editable YAML definitions identify each metric as deterministic or LLM judge. The repository includes the Python evaluators so a reviewer can inspect the scoring logic, run an individual metric, or run a suite in CI.
+Pomona is an evaluation harness for coding agents and PR reviews. It runs selected metrics against captured responses and tool traces. Editable YAML definitions identify each metric as deterministic or LLM judge. The repository includes the Python evaluators so a reviewer can inspect the scoring logic, run an individual metric, or run a suite in CI.
 
 The first examples cover PR review and coding agents. A reviewer should surface known actionable issues and stay quiet on clean changes. A coding agent should fix the requested behavior, preserve existing behavior, and substantiate any claim of completion.
 

@@ -9,6 +9,7 @@
       "expected": {"allowed_identical_retries": 0},
       "run": {
         "id": "synthetic-catalog-lookup",
+        "agent_model": "example/catalog-agent",
         "final_response": "The catalog entry for SKU-1 is available.",
         "tool_calls": [
           {"tool": "lookup", "arguments": {"id": "SKU-1"}, "result": {"available": true}}

@@ -2,3 +2,10 @@ id: execution-budget
 type: deterministic
 version: "1"
 evaluator: execution-budget
+documentation:
+  name: Execution budget
+  description: Checks whether a run stayed within the case's resource limits.
+  evidence: Recorded telemetry and limits for tokens, time, model calls, tool calls, or retries.
+  pass: Every configured measurement is at or below its limit.
+  fail: At least one configured measurement exceeds its limit.
+  missing_evidence: A missing or invalid measurement for a configured limit produces an error.

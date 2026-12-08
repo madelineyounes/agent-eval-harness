@@ -1,0 +1,44 @@
+name: Auto-merge passing PRs
+
+on:
+  workflow_run:
+    workflows: [PR checks]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: auto-merge-${{ github.event.workflow_run.head_branch }}
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/tests.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge the verified pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head "$HEAD_BRANCH" --state open \
+            --json number,headRefOid,isDraft,isCrossRepository | jq -r --arg sha "$HEAD_SHA" '
+              [.[] | select(.headRefOid == $sha and .isDraft == false and .isCrossRepository == false)] |
+              if length == 1 then .[0].number else empty end')
+          if [[ -z "$pr" ]]; then exit 0; fi
+
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$pr/files" --jq '.[].filename')
+          gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$HEAD_SHA"
+          gh workflow run tests.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+          if grep -Fxq -e .github/roadmap.json -e .github/workflows/sync-roadmap.yml -e scripts/sync_roadmap.py <<< "$files"; then
+            gh workflow run sync-roadmap.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi

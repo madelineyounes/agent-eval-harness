@@ -1,0 +1,55 @@
+{
+  "dataset_version": "verified-coding-pilot-v1",
+  "source": "synthetic",
+  "metrics": [
+    "patch-verification"
+  ],
+  "cases": [
+    {
+      "id": "execution-budget",
+      "prompt": "Accept nonnegative finite fractional elapsed_ms measurements and limits. Keep count fields integer-only.",
+      "repository": "madelineyounes/agent-eval-harness",
+      "base_commit": "e33f7dc8466a495d2ade9d645c501e19fee32920",
+      "expected": {
+        "fail_to_pass": [
+          "fractional_elapsed_time"
+        ],
+        "pass_to_pass": [
+          "budgets_preserve_validation"
+        ]
+      },
+      "run": {
+        "id": "execution-budget-with-skill",
+        "skill_revision": "a532c0b55ce2a850f8c36ce45b0776b4b7ad54c0",
+        "patch_sha256": "4b6e7ca6b895f5df530cf98e773e7d66d945f66e41bc1033c02f2f1fd81feb8a",
+        "verification": {
+          "fractional_elapsed_time": "passed",
+          "budgets_preserve_validation": "passed"
+        }
+      }
+    },
+    {
+      "id": "reproducible-epub-plugin",
+      "prompt": "Build a byte-identical ZIP when only source mtimes change. Preserve output path, names, bytes, and compression.",
+      "repository": "madelineyounes/pdf_to_epub_plugin",
+      "base_commit": "ab0603ae904cf8e8140bb623b22db919bdc69de0",
+      "expected": {
+        "fail_to_pass": [
+          "reproducible_archive"
+        ],
+        "pass_to_pass": [
+          "archive_contract"
+        ]
+      },
+      "run": {
+        "id": "reproducible-epub-plugin-with-skill",
+        "skill_revision": "a532c0b55ce2a850f8c36ce45b0776b4b7ad54c0",
+        "patch_sha256": "94430173ca6bc20e3f6b0f49f6013e5c999732508c316711f2a40b8ec7b03397",
+        "verification": {
+          "reproducible_archive": "passed",
+          "archive_contract": "passed"
+        }
+      }
+    }
+  ]
+}

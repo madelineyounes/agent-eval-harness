@@ -32,19 +32,22 @@ class BamlJudgeTests(unittest.TestCase):
             report = Path(directory) / "report.json"
             failed_report = Path(directory) / "failed.json"
             args = ["--suite", str(suite), "--mode", "live", "--metric", "trajectory-quality",
-                    "--judge-backend", "baml", "--judge-provider", "ollama", "--judge-model", "test-model"]
+                    "--judge-backend", "baml", "--judge-provider", "ollama", "--judge-model", "test-model",
+                    "--judge-temperature", "0.2"]
             with patch.dict(sys.modules, modules), patch.dict(os.environ, {"OLLAMA_BASE_URL": "http://localhost:11435"}):
                 code = main([*args, "--repeats", "2", "--report", str(report)])
                 grade.side_effect = ValueError("Raw response text")
                 failure_code = main([*args, "--report", str(failed_report)])
             self.assertEqual(code, 0)
             self.assertEqual(failure_code, 2)
-            case = json.loads(report.read_text(encoding="utf-8"))["cases"][0]
+            saved = json.loads(report.read_text(encoding="utf-8"))
+            case = saved["cases"][0]
             failure = json.loads(failed_report.read_text(encoding="utf-8"))["cases"][0]["metrics"]["trajectory-quality"]
         self.assertEqual(case["run"], run)
         result = case["metrics"]["trajectory-quality"]
         self.assertEqual(result["judge_backend"], "baml-v1")
         self.assertEqual(result["provider"], "ollama")
+        self.assertEqual(saved["metric_metadata"]["trajectory-quality"]["judge"]["judge_backend"], "baml-v1")
         self.assertEqual([repeat["usage"] for repeat in result["repeats"]],
                          [{"input_tokens": 10, "output_tokens": 4}] * 2)
         self.assertEqual([repeat["trace"] for repeat in result["repeats"]], [
@@ -57,3 +60,4 @@ class BamlJudgeTests(unittest.TestCase):
         evidence = json.loads(grade.call_args.args[1])
         self.assertEqual(evidence["tool_calls"], [{"step": 1, "call": run["tool_calls"][0]}])
         self.assertEqual(registry.add_llm_client.call_args.kwargs["options"]["base_url"], "http://localhost:11435/v1")
+        self.assertEqual(registry.add_llm_client.call_args.kwargs["options"]["temperature"], 0.2)

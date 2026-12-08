@@ -6,7 +6,7 @@ from agent_eval.judge_providers import grade_input, judge_api_key, ollama_origin
 JUDGE_BACKEND_VERSION = "baml-v1"
 
 
-def make_baml_judge(provider, model, rubric):
+def make_baml_judge(provider, model, rubric, *, temperature=None):
     try:
         runtime = import_module("baml_py")
         grade_trajectory = import_module("baml_client").b.GradeTrajectoryV1
@@ -23,6 +23,8 @@ def make_baml_judge(provider, model, rubric):
     else:
         client = "openai-responses"
         options = {"api_key": judge_api_key(provider), "store": False, "max_output_tokens": 2000}
+    if temperature is not None:
+        options["temperature"] = temperature
 
     registry = runtime.ClientRegistry()
     timeout_ms = 120_000 if provider == "ollama" else 60_000

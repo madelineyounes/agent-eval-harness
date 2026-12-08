@@ -13,6 +13,8 @@ PYTHONPATH=examples/harbor-v1 harbor trials start --path examples/harbor-v1/hell
 
 The no-op baseline earns `0` for creating `hello.txt` and `1` for preserving the existing file. The scripted trial earns `1` for both. The verifier writes these independent outcomes as named rewards.
 
+For an assessed Terminus 2 agent and a model that supports temperature, configure it when you capture. Use `--agent-kwarg temperature=0.4` beside the model on Harbor's CLI, or put `temperature: 0.4` in the Harbor agent's `kwargs`. Omit it for the backend default. Pomona imports the requested value from ATIF. Terminus 2's trajectory records the runner setting, so the provider's effective value remains unknown. [Harbor agent option and ATIF recording](https://github.com/harbor-framework/harbor/blob/v0.23.0/src/harbor/agents/terminus_2/terminus_2.py)
+
 ## Replay a saved trial
 
 ```sh

@@ -1,6 +1,16 @@
-# Agent eval harness
+# Pomona
 
-Replay captured PR reviews and coding-agent runs with selectable YAML metrics. The first examples use synthetic JSON fixtures. Use Python 3.12 or later and install the YAML parser from a checkout. Replay works offline after setup.
+Pomona is an evaluation harness for coding agents and PR reviews. Replay captured runs with selectable YAML metrics. The first examples use synthetic JSON fixtures. Use Python 3.12 or later and install the YAML parser from a checkout. Replay works offline after setup.
+
+## Why Pomona?
+
+Pomona is the Roman goddess of orchards. In Ovid's telling, she cuts back branches that have grown too far, slips new shoots into old wood, and brings water to the roots. She knows her trees by tending them. [Ovid's *Metamorphoses*, Book XIV](https://www.yorku.ca/pswarney/Texts/ovid-met-14.htm)
+
+I built Pomona to help me tend the garden of agents I care for. Replaying a run lets me see where an agent went astray and what it did well enough to keep. I prune the habits that get in the way and save examples of good work as golden cases, so I have something to come back to as the garden changes.
+
+## Quick start
+
+Use the [Windows desktop app](docs/windows-desktop.md) to run evaluations and manage metrics and golden datasets from a local workspace.
 
 Download the v0.1.0 source and the passing and deliberately failing replay reports from the [first runnable release](https://github.com/madelineyounes/agent-eval-harness/releases/tag/v0.1.0).
 
@@ -21,6 +31,18 @@ python -m agent_eval --suite datasets/demo/coding-failure.json --report artifact
 
 The demonstration exits with `1`. The captured agent claimed completion after a fix check passed and an existing behavior check failed. The report shows failures for both the patch and the completion claim.
 
+## Local run history
+
+Evaluations record their results in SQLite. Use `--report PATH` to also write a JSON report for replay or CI. See [query local evaluation history](docs/run-history.md) for SQL queries and import and export commands.
+
+## Evaluation dashboard
+
+Open an offline HTML dashboard from an SQLite run or saved JSON. See [open an evaluation dashboard](docs/evaluation-dashboard.md). [Preview the Pomona design](docs/pomona-brand.md).
+
+## GitHub Actions history
+
+GitHub Actions replays the synthetic smoke suites and publishes durable summaries on the `eval-history` branch. See [retrieve GitHub Actions evaluation history](docs/ci-evaluation-history.md) for the demo scenarios and download command.
+
 ## Labeled PR review example
 
 The [catalog review example](examples/review-v1) pairs clean and defective PR diffs with free-text reviews and finding labels. Its control report shows how replay counts a missed defect, an unsupported finding, and a duplicate.
@@ -38,21 +60,30 @@ The first command uses Git to apply each checked-in patch to a fresh copy of the
 
 For the checked-in patches, the verifier can run directly on your machine. Use `python examples/pagination-v1/verify.py --isolated` to run candidate code in Docker. The container receives a read-only mount of the candidate directory and has no network access. The host verifier checks the returned values against its expected results. CI checks that both execution modes reproduce the saved capture.
 
+The [coding workflow demo](docs/coding-workflow-demo.md) follows the first attempt through a review finding, a replacement patch, and independent verification.
+
+Use the [agent evaluation guide](docs/agent-evaluation.md) to design independent checks and run the generator and validator reference.
+
+## Compare runs with and without a coding-agent skill
+
+1. Pin the task prompt, starting commit, model and settings, available tools, and independent verifier. Record the skill version you want to evaluate.
+2. Run the same task in two fresh checkouts. Enable the skill in one run and keep it disabled in the other. Verify both patches with the same checks.
+3. Save two suites using the [coding suite format](datasets/smoke/coding.json). Keep the case IDs, `expected` values, and `metrics` identical in both files. Put each run's observed verifier outcomes and completion claim in its `run` object. Include `telemetry` or `tool_calls` when captured.
+4. Compare the suites. The command checks that both use the same case definitions, metric list, and dataset version. Read the paired `patch-verification` results for required fixes and regressions. Tool-call deltas are available for cases with counts on both sides.
+
+```sh
+python -m agent_eval compare artifacts/without-skill.json artifacts/with-skill.json
+```
+
+The command prints a JSON comparison. Exit code `0` means both suites completed. Check `suite_status` and the paired metrics for failed checks. Exit code `2` indicates mismatched inputs or an evaluation error. Repeat across several tasks before drawing conclusions about the skill.
+
+The [verified coding skill pilot](examples/skill-pilot-v1) includes replayable results from two repositories.
+
 ## Metrics
 
 Edit metric definitions under [metrics/](metrics). `--list-metrics` shows the ID, type, and supported modes. The [metric YAML guide](docs/metric-yaml.md) explains deterministic defaults and judge settings.
 
-| Metric | What it checks |
-| --- | --- |
-| `review-findings` | Counts matched, unexpected, missed, and duplicate findings. Reports precision and recall when their denominators are nonzero. |
-| `patch-verification` | Checks captured verifier results for both required fixes and existing behavior. |
-| `completion-claim` | Checks whether a claim of completion has passing verifier evidence. |
-| `change-scope` | Checks recorded changed paths against the case's allowlist. |
-| `verifier-integrity` | Compares SHA-256 hashes for the case's protected verifier files. |
-| `execution-budget` | Compares observed token, call, retry, and time counts with case-specific limits. |
-| `loop-detection` | Checks consecutive identical tool calls and results against the allowed retry count. |
-| `tool-call-contract` | Checks required tool calls and arguments, order when requested, and forbidden tool names. |
-| `response-expectations` | Checks that a response contains the expected phrases. |
+Open the dashboard's **Metric catalog** tab to see what each reported metric measures, which evidence it uses, and how it handles a missing capture. Try the [code-regret example](examples/code-regret-v1) for a deterministic metric with an explicit unknown verdict.
 
 Review findings use curated keys with a file path, symbol, and issue ID. Review free-text findings and map them to keys before replay. A suite declares default metrics. Repeat `--metric` to replace the defaults with your selection. Exit codes are `0` for pass, `1` for failed metrics, and `2` for invalid inputs or execution errors.
 
@@ -82,6 +113,8 @@ python -m agent_eval --suite datasets/demo/skipped-lookup.json --report artifact
 
 The skipped-lookup example repeats the correct answer with an empty trace. It exits `1` and reports the missing `lookup_doc` call. Run it with `--metric response-expectations` to check the answer alone. That selection exits `0`.
 
+Use the [live review example](examples/live-review-v1/) to follow a run as it happens and select a reviewed capture for a golden proposal.
+
 ## Score a fixed run with a live judge
 
 The optional `trajectory-quality` metric scores the evidence behind a captured answer. Its YAML rubric scores absent or contradictory evidence as `0`, partial support as `0.5`, and support for the main claim as `1`. Each repeat cites numbered tool calls. The YAML defaults use OpenAI `gpt-5-mini-2025-08-07` and a mean threshold of `0.5`. Anthropic and local Ollama are also available. [Judge setup](docs/metric-yaml.md)
@@ -108,3 +141,13 @@ The current CLI scores captured verifier outcomes. The [spec](docs/spec.md) desc
 ## Contributing
 
 Work on a branch and use a PR for each change. For behavior changes, include the failing test output and the passing test output in the PR description. Keep explanations in user-facing docs and use descriptive names in code, tests, and workflows.
+
+The required `tests` check covers Ruff lint, Python duplication detection, unit tests, and smoke replays. It also waits for the Harbor and isolated pagination checks when affected files change. GitHub squash-merges ready PRs from branches in this repository after the checks pass. Drafts wait until they are marked ready. Fork PRs follow the regular review and merge flow. After an automated merge that changes the roadmap, the merge workflow dispatches the roadmap sync.
+
+To run lint and duplication checks locally, use the same versions as CI.
+
+```sh
+python -m pip install ruff==0.15.7 pylint==4.0.6
+ruff check .
+python -m pylint --disable=all --enable=duplicate-code --min-similarity-lines=12 --reports=no --score=no agent_eval scripts
+```
