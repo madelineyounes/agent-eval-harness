@@ -7,6 +7,7 @@ from functools import partial
 from pathlib import Path
 
 from agent_eval.attempts import aggregate_attempts, attempt_runs
+from agent_eval.baml_judge import JUDGE_BACKEND_VERSION, make_baml_judge
 from agent_eval.calibration import calibrate, draft_metric
 from agent_eval.captures import use_saved_runs
 from agent_eval.dashboard import dashboard_command
@@ -28,7 +29,7 @@ EXIT_CODES = {"pass": 0, "fail": 1, "error": 2}
 
 def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="replay",
                    judge=None, judge_provider=None, judge_model=None, judge_threshold=None, judge_temperature=None,
-                   repeats=1, agent_attempts=1, attempt_threshold=0.5, emit=None):
+                   repeats=1, agent_attempts=1, attempt_threshold=0.5, emit=None, judge_backend="native"):
     if not isinstance(suite, dict):
         raise ValueError("Suite must be a JSON object")
     if type(agent_attempts) is not int or agent_attempts < 1:
@@ -76,10 +77,13 @@ def evaluate_suite(suite, selected_metrics, report, *, definitions=None, mode="r
                 "rubric_version": definition.rubric_version, "repeats": repeats,
                 "temperature": {"requested": requested, "effective": None},
             }
+            if judge_backend == "baml":
+                metadata[metric]["judge"]["judge_backend"] = JUDGE_BACKEND_VERSION
+    judge_factory = make_baml_judge if judge_backend == "baml" else make_judge
     judges = {}
     for metric, entry in metadata.items():
         if info := entry.get("judge"):
-            judges[metric] = judge if judge is not None else make_judge(
+            judges[metric] = judge if judge is not None else judge_factory(
                 info["provider"], info["model"], definitions[metric].rubric, temperature=info["temperature"]["requested"]
             )
     if "dataset_version" in suite:
@@ -183,6 +187,8 @@ def score_capture(run, expected, metadata, definitions, judges, repeats):
             result = {"status": "error", "reason": str(error)}
         if info:
             result.update(provider=info["provider"], model=info["model"])
+            if "judge_backend" in info:
+                result["judge_backend"] = info["judge_backend"]
         results[metric] = {**result, "metric_type": definition.type, "metric_version": definition.version}
     capture = {"metrics": results, "run": run}
     if "id" in run:
@@ -395,6 +401,8 @@ def main(argv=None):
     parser.add_argument("--agent-model", help="Model for the ollama-docs adapter, overriding suite agent.model.")
     parser.add_argument("--agent-temperature", type=float, help="Override suite agent.temperature for ollama-docs.")
     parser.add_argument("--judge-provider", choices=PROVIDERS, help="Override the provider in the YAML judge definition.")
+    parser.add_argument("--judge-backend", choices=("native", "baml"), default="native",
+                        help="Choose the implementation for live LLM judges.")
     parser.add_argument("--judge-model", help="Override the model in the YAML judge definition.")
     parser.add_argument("--judge-threshold", type=float, help="Minimum mean trajectory judge score to pass.")
     parser.add_argument("--judge-temperature", type=float, help="Override temperature for selected LLM judge metrics.")
@@ -456,6 +464,7 @@ def main(argv=None):
             judge_provider=args.judge_provider, judge_model=args.judge_model,
             judge_threshold=args.judge_threshold, judge_temperature=args.judge_temperature, repeats=args.repeats,
             agent_attempts=args.agent_attempts, attempt_threshold=args.attempt_pass_threshold, emit=emit,
+            judge_backend=args.judge_backend,
         )
     except (OSError, TypeError, ValueError) as error:
         report.update(status="error", reason=str(error))

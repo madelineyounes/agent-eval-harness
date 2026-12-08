@@ -17,21 +17,28 @@ def evaluate(run, judge, model, threshold, repeats, rubric_version):
     results = []
     scores = []
     for index in range(1, repeats + 1):
+        grade = {}
         try:
-            grade = judge(run)
+            response = judge(run)
+            if not isinstance(response, dict):
+                raise ValueError("Judge grade must be an object")
+            grade = response
+            if "error" in grade:
+                raise ValueError(grade["error"])
             score, reason = grade["score"], grade["reason"]
             if type(score) not in (int, float) or not 0 <= score <= 1 or not isinstance(reason, str) or not reason.strip():
                 raise ValueError("Judge returned an invalid score or reason")
         except Exception as error:
-            results.append({"repeat": index, "error": str(error) or type(error).__name__})
+            repeat = {"repeat": index, "error": str(error) or type(error).__name__}
         else:
             repeat = {"repeat": index, "score": score, "reason": reason}
             if (temperature := reported_temperature(grade.get("effective_temperature"))) is not None:
                 repeat["effective_temperature"] = temperature
-            if grade.get("usage") is not None:
-                repeat["usage"] = grade["usage"]
-            results.append(repeat)
             scores.append(score)
+        for field in ("usage", "trace"):
+            if grade.get(field) is not None:
+                repeat[field] = grade[field]
+        results.append(repeat)
 
     complete = len(scores) == repeats
     score = mean(scores) if complete else None
