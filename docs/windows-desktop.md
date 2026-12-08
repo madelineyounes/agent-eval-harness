@@ -1,6 +1,6 @@
 # Use Pomona on Windows
 
-Download the `pomona-windows` artifact from the [Windows desktop build](https://github.com/madelineyounes/agent-eval-harness/actions/workflows/windows-desktop.yml). Extract the whole archive and open `Pomona.exe`. The portable app includes Python and the built-in metrics. Open or create a workspace folder for your evaluations.
+Download `pomona-windows-x64.zip` from [GitHub Releases](https://github.com/madelineyounes/agent-eval-harness/releases/latest). Extract the whole ZIP and open `Pomona.exe` inside the extracted `Pomona` folder. The portable app includes Python and the built-in metrics. Open or create a workspace folder for your evaluations.
 
 To run the source checkout with Python 3.12 or later and Tk installed, use the following commands.
 

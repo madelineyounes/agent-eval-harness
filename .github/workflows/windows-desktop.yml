@@ -2,6 +2,10 @@ name: Windows desktop build
 
 on:
   workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
   workflow_dispatch:
   push:
     branches: [main]
@@ -23,6 +27,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -32,8 +37,10 @@ jobs:
         run: python -m PyInstaller --noconfirm --windowed --onedir --name Pomona --paths . --add-data "metrics:metrics" agent_eval/desktop.py
       - name: Exercise the Windows UI and packaged worker
         run: python -m scripts.verify_desktop --package dist/Pomona/Pomona.exe
+      - name: Archive the portable Windows app
+        run: python -m zipfile -c dist/pomona-windows-x64.zip dist/Pomona
       - uses: actions/upload-artifact@v4
         with:
           name: pomona-windows
-          path: dist/Pomona
+          path: dist/pomona-windows-x64.zip
           if-no-files-found: error

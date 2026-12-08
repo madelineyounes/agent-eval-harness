@@ -12,7 +12,9 @@ from agent_eval.metrics import (
 )
 
 
-DEFAULT_DIRECTORY = Path(__file__).resolve().parent.parent / "metrics"
+PACKAGE_DIRECTORY = Path(__file__).resolve().parent
+BUNDLED_METRICS = PACKAGE_DIRECTORY / "_bundled_metrics"
+DEFAULT_DIRECTORY = BUNDLED_METRICS if BUNDLED_METRICS.is_dir() else PACKAGE_DIRECTORY.parent / "metrics"
 EVALUATORS = {
     "code-regret": code_regret.evaluate,
     "review-findings": review_findings.evaluate,
