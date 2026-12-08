@@ -89,13 +89,17 @@ def anthropic_score(model, rubric, evidence, key, temperature):
     return parse_grade([item["text"] for item in result.get("content", []) if item.get("type") == "text"], result.get("usage"))
 
 
-def ollama_url():
+def ollama_origin():
     base = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
     parts = urlsplit(base)
     if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None
             or parts.path or parts.query or parts.fragment):
         raise ValueError("OLLAMA_BASE_URL must be an HTTP origin")
-    return f"{base}/api/chat"
+    return base
+
+
+def ollama_url():
+    return f"{ollama_origin()}/api/chat"
 
 
 def ollama_chat(url, model, messages, temperature, *, schema=None):
@@ -118,17 +122,20 @@ def ollama_score(model, rubric, evidence, url, temperature):
     return parse_grade([result.get("message", {}).get("content", "")], usage or None)
 
 
+def judge_api_key(provider):
+    variable = f"{provider.upper()}_API_KEY"
+    key = os.environ.get(variable)
+    if not key:
+        raise ValueError(f"{variable} is required for {provider} judging")
+    return key
+
+
 def make_judge(provider, model, rubric, *, temperature=None):
     if provider == "ollama":
         url = ollama_url()
         return lambda run: ollama_score(model, rubric, grade_input(run), url, temperature)
-    if provider == "openai":
-        variable, scorer = "OPENAI_API_KEY", openai_score
-    elif provider == "anthropic":
-        variable, scorer = "ANTHROPIC_API_KEY", anthropic_score
-    else:
+    if provider not in PROVIDERS:
         raise ValueError(f"Unknown judge provider {provider!r}")
-    key = os.environ.get(variable)
-    if not key:
-        raise ValueError(f"{variable} is required for {provider} judging")
+    scorer = openai_score if provider == "openai" else anthropic_score
+    key = judge_api_key(provider)
     return lambda run: scorer(model, rubric, grade_input(run), key, temperature)

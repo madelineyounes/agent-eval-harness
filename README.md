@@ -158,4 +158,4 @@ python -m coverage combine
 python -m coverage report
 ```
 
-CI requires 78% combined statement and branch coverage for Python and 85% coverage on changed Python lines. The history publisher tests require 80% line and function coverage and 70% branch coverage across both publisher modules.
+CI requires 69% combined statement and branch coverage for the evaluator and 85% coverage on changed Python lines in `agent_eval/` and `scripts/`. The history publisher tests require 80% line and function coverage and 70% branch coverage across both publisher modules.

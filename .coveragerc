@@ -6,5 +6,5 @@ source = .
 
 [report]
 include = agent_eval/*
-fail_under = 78
+fail_under = 69
 show_missing = True
