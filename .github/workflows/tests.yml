@@ -186,3 +186,10 @@ jobs:
           [[ "$HARBOR_RESULT" == success || "$HARBOR_RESULT" == skipped ]]
           [[ "$DESKTOP_RESULT" == success || "$DESKTOP_RESULT" == skipped ]]
           [[ "$DISTRIBUTION_RESULT" == success || "$DISTRIBUTION_RESULT" == skipped ]]
+
+  release:
+    needs: tests
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/distribution.yml
