@@ -38,6 +38,21 @@ The first command uses Git to apply each checked-in patch to a fresh copy of the
 
 For the checked-in patches, the verifier can run directly on your machine. Use `python examples/pagination-v1/verify.py --isolated` to run candidate code in Docker. The container receives a read-only mount of the candidate directory and has no network access. The host verifier checks the returned values against its expected results. CI checks that both execution modes reproduce the saved capture.
 
+The [coding workflow demo](docs/coding-workflow-demo.md) follows the first attempt through a review finding, a replacement patch, and independent verification.
+
+## Compare runs with and without a coding-agent skill
+
+1. Pin the task prompt, starting commit, model and settings, available tools, and independent verifier. Record the skill version you want to evaluate.
+2. Run the same task in two fresh checkouts. Enable the skill in one run and keep it disabled in the other. Verify both patches with the same checks.
+3. Save two suites using the [coding suite format](datasets/smoke/coding.json). Keep the case IDs, `expected` values, and `metrics` identical in both files. Put each run's observed verifier outcomes and completion claim in its `run` object. Include `telemetry` or `tool_calls` when captured.
+4. Compare the suites. The command checks that both use the same case definitions, metric list, and dataset version. Read the paired `patch-verification` results for required fixes and regressions. Tool-call deltas are available for cases with counts on both sides.
+
+```sh
+python -m agent_eval compare artifacts/without-skill.json artifacts/with-skill.json
+```
+
+The command prints a JSON comparison. Exit code `0` means both suites completed. Check `suite_status` and the paired metrics for failed checks. Exit code `2` indicates mismatched inputs or an evaluation error. Repeat across several tasks before drawing conclusions about the skill.
+
 ## Metrics
 
 Edit metric definitions under [metrics/](metrics). `--list-metrics` shows the ID, type, and supported modes. The [metric YAML guide](docs/metric-yaml.md) explains deterministic defaults and judge settings.
@@ -108,3 +123,13 @@ The current CLI scores captured verifier outcomes. The [spec](docs/spec.md) desc
 ## Contributing
 
 Work on a branch and use a PR for each change. For behavior changes, include the failing test output and the passing test output in the PR description. Keep explanations in user-facing docs and use descriptive names in code, tests, and workflows.
+
+The required `tests` check covers Ruff lint, Python duplication detection, unit tests, and smoke replays. It also waits for the Harbor and isolated pagination checks when affected files change. GitHub squash-merges ready PRs from branches in this repository after the checks pass. Drafts wait until they are marked ready. Fork PRs follow the regular review and merge flow. After an automated merge that changes the roadmap, the merge workflow dispatches the roadmap sync.
+
+To run lint and duplication checks locally, use the same versions as CI.
+
+```sh
+python -m pip install ruff==0.15.7 pylint==4.0.6
+ruff check .
+python -m pylint --disable=all --enable=duplicate-code --min-similarity-lines=12 --reports=no --score=no agent_eval scripts
+```
