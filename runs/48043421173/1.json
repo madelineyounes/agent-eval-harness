@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "workflow_run": {
+    "id": 48043421173,
+    "attempt": 1,
+    "workflow_id": 426810493,
+    "head_sha": "47aa7ebea4194aff95dde08a68c6c3de54b7e873",
+    "event": "pull_request",
+    "conclusion": "success",
+    "pull_requests": [
+      93
+    ]
+  },
+  "suites": {
+    "review": {
+      "status": "pass",
+      "comparison_key": "fa29f2575d0be45847352fe446c88f7481ea774ec849ff86eb59022457ef58c8",
+      "counts": {
+        "pass": 2,
+        "fail": 0,
+        "error": 0
+      },
+      "metrics": {
+        "review-findings": {
+          "counts": {
+            "pass": 2,
+            "fail": 0,
+            "error": 0
+          },
+          "score_count": 0,
+          "mean_score": null,
+          "score_stddev": null
+        }
+      }
+    },
+    "coding": {
+      "status": "pass",
+      "comparison_key": "e48aa76026bf76601f237a2cdfb13b72614ce59ac85319dcebea1faa1b708dbd",
+      "counts": {
+        "pass": 1,
+        "fail": 0,
+        "error": 0
+      },
+      "metrics": {
+        "patch-verification": {
+          "counts": {
+            "pass": 1,
+            "fail": 0,
+            "error": 0
+          },
+          "score_count": 0,
+          "mean_score": null,
+          "score_stddev": null
+        },
+        "completion-claim": {
+          "counts": {
+            "pass": 1,
+            "fail": 0,
+            "error": 0
+          },
+          "score_count": 0,
+          "mean_score": null,
+          "score_stddev": null
+        }
+      }
+    },
+    "docs": {
+      "status": "pass",
+      "comparison_key": "6687f5ac81a2c28c1f8ba2ff19a90a1d1958ff2d04dcf4849a8cd6fd292ca56d",
+      "counts": {
+        "pass": 3,
+        "fail": 0,
+        "error": 0
+      },
+      "metrics": {
+        "tool-call-contract": {
+          "counts": {
+            "pass": 3,
+            "fail": 0,
+            "error": 0
+          },
+          "score_count": 0,
+          "mean_score": null,
+          "score_stddev": null
+        },
+        "response-expectations": {
+          "counts": {
+            "pass": 3,
+            "fail": 0,
+            "error": 0
+          },
+          "score_count": 0,
+          "mean_score": null,
+          "score_stddev": null
+        }
+      }
+    }
+  }
+}
