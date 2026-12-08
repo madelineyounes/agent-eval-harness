@@ -26,23 +26,50 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
       - name: Install dependencies
         id: dependencies
+        run: python -m pip install -r requirements-ci.txt
+      - name: Check commit messages and whitespace
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          python -m pip install -r requirements.txt
-          python -m pip install ruff==0.15.7 pylint==4.0.6
+          python -m scripts.check_commit_messages "$BASE_SHA" "$HEAD_SHA"
+          git diff --check "$BASE_SHA...$HEAD_SHA"
       - name: Lint Python
         run: ruff check .
       - name: Check for duplicate code
         run: python -m pylint --disable=all --enable=duplicate-code --min-similarity-lines=12 --reports=no --score=no agent_eval scripts
-      - name: Run unit tests
-        run: python -m unittest discover -s tests -v
-      - name: Test the history publisher
-        run: node --test tests/test_archive_eval.cjs tests/test_comment_eval.cjs
+      - name: Lint workflows
+        run: docker run --rm --volume "$GITHUB_WORKSPACE:/repo:ro" --workdir /repo rhysd/actionlint:1.7.12
+      - name: Run Python tests with branch coverage
+        run: |
+          mkdir -p artifacts
+          python -m coverage erase
+          python -m coverage run -m unittest discover -s tests -v
+          python -m coverage combine
+          python -m coverage xml --include="agent_eval/*,scripts/*" -o artifacts/coverage.xml --fail-under=0
+          python -m coverage report
+      - name: Require coverage of changed Python lines
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: diff-cover artifacts/coverage.xml --compare-branch "$BASE_SHA" --fail-under=85
+      - name: Test the history publisher with coverage
+        run: >-
+          node --experimental-test-coverage --test-coverage-include=scripts/archive_eval.cjs
+          --test-coverage-include=scripts/comment_eval.cjs --test-coverage-lines=80
+          --test-coverage-branches=70 --test-coverage-functions=80
+          --test tests/test_archive_eval.cjs tests/test_comment_eval.cjs
       - name: Replay review cases
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: python -m agent_eval --suite datasets/smoke/review.json --history-db artifacts/smoke-history.sqlite3 --report artifacts/review.json
@@ -87,6 +114,13 @@ jobs:
           path: |
             artifacts/*.json
             artifacts/dashboard.html
+          if-no-files-found: ignore
+      - name: Upload Python coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-coverage-${{ github.run_attempt }}
+          path: artifacts/coverage.xml
           if-no-files-found: ignore
 
   changes:

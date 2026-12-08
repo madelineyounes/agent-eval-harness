@@ -144,10 +144,18 @@ Work on a branch and use a PR for each change. For behavior changes, include the
 
 The required `tests` check covers Ruff lint, Python duplication detection, unit tests, and smoke replays. It also waits for the Harbor and isolated pagination checks when affected files change. GitHub squash-merges ready PRs from branches in this repository after the checks pass. Drafts wait until they are marked ready. Fork PRs follow the regular review and merge flow. After an automated merge that changes the roadmap, the merge workflow dispatches the roadmap sync.
 
-To run lint and duplication checks locally, use the same versions as CI.
+CI checks commit subjects and diff whitespace. Use a descriptive subject of at most 100 characters and a blank line before an optional body. Squash fixup commits before merging.
+
+To run lint, duplication checks, and Python coverage locally, install the CI dependencies from the repository root.
 
 ```sh
-python -m pip install ruff==0.15.7 pylint==4.0.6
+python -m pip install -r requirements-ci.txt
 ruff check .
 python -m pylint --disable=all --enable=duplicate-code --min-similarity-lines=12 --reports=no --score=no agent_eval scripts
+python -m coverage erase
+python -m coverage run -m unittest discover -s tests -v
+python -m coverage combine
+python -m coverage report
 ```
+
+CI requires 69% combined statement and branch coverage for the evaluator and 85% coverage on changed Python lines in `agent_eval/` and `scripts/`. The history publisher tests require 80% line and function coverage and 70% branch coverage across both publisher modules.
