@@ -1,0 +1,40 @@
+name: Pomona Python package
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build the Python wheel
+        run: python -m pip wheel --no-deps --wheel-dir dist .
+      - name: Install and exercise the wheel outside the checkout
+        run: |
+          python -m venv "$RUNNER_TEMP/pomona-wheel"
+          bin="$RUNNER_TEMP/pomona-wheel/bin"
+          "$bin/python" -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$bin/pomona" --list-metrics | grep review-findings
+          "$bin/pomona" --suite "$GITHUB_WORKSPACE/datasets/smoke/review.json" --no-history --report review.json
+          "$bin/pomona" dashboard review.json --html dashboard.html
+          test -s dashboard.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pomona-python-wheel
+          path: dist/*.whl
+          if-no-files-found: error

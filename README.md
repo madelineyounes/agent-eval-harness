@@ -1,6 +1,6 @@
 # Pomona
 
-Pomona is an evaluation harness for coding agents and PR reviews. Replay captured runs with selectable YAML metrics. The first examples use synthetic JSON fixtures. Use Python 3.12 or later and install the YAML parser from a checkout. Replay works offline after setup.
+Pomona is an evaluation harness for coding agents and PR reviews. Replay captured runs with selectable YAML metrics. The first examples use synthetic JSON fixtures. The CLI requires Python 3.12 or later. Replay works offline after setup.
 
 ## Why Pomona?
 
@@ -10,7 +10,20 @@ I built Pomona to help me tend the garden of agents I care for. Replaying a run 
 
 ## Quick start
 
-Use the [Windows desktop app](docs/windows-desktop.md) to run evaluations and manage metrics and golden datasets from a local workspace.
+### Download Pomona
+
+Download the Python wheel or the portable Windows app from [GitHub Releases](https://github.com/madelineyounes/agent-eval-harness/releases/latest). To use the CLI, install the downloaded wheel from the folder where you saved it.
+
+```sh
+python -m pip install ./pomona_eval-0.3.0-py3-none-any.whl
+pomona --list-metrics
+```
+
+Replace the filename with the wheel you downloaded. To install from a Git checkout, run `python -m pip install .` from the checkout root. Both installs include the built-in YAML metrics and dashboard assets.
+
+On Windows, extract `pomona-windows-x64.zip` and open `Pomona.exe` inside the extracted `Pomona` folder. See the [Windows app guide](docs/windows-desktop.md) for workspace setup.
+
+### Run the bundled examples from a checkout
 
 Download the v0.1.0 source and the passing and deliberately failing replay reports from the [first runnable release](https://github.com/madelineyounes/agent-eval-harness/releases/tag/v0.1.0).
 
