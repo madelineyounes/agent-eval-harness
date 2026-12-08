@@ -2,3 +2,10 @@ id: verifier-integrity
 type: deterministic
 version: "1"
 evaluator: verifier-integrity
+documentation:
+  name: Verifier integrity
+  description: Checks whether protected verifier files kept the same contents.
+  evidence: The protected paths and each file's before and after SHA-256 hashes.
+  pass: All protected file hashes match.
+  fail: At least one protected file hash changed.
+  missing_evidence: A missing or invalid hash or protected-path list produces an error.

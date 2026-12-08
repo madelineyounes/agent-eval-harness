@@ -2,3 +2,10 @@ id: change-scope
 type: deterministic
 version: "1"
 evaluator: change-scope
+documentation:
+  name: Change scope
+  description: Checks whether the patch stayed within the allowed file paths.
+  evidence: The case's allowed paths and the captured list of changed paths.
+  pass: Every changed path is permitted.
+  fail: The patch touched one or more paths outside the allowlist.
+  missing_evidence: A missing or invalid path list produces an error.

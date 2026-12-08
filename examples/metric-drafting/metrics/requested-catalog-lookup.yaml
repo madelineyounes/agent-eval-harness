@@ -1,0 +1,16 @@
+id: requested-catalog-lookup
+type: deterministic
+version: draft-v1
+evaluator: tool-call-contract
+expected:
+  required_calls:
+    - tool: lookup
+      arguments:
+        id: SKU-1
+documentation:
+  name: Lookup the requested catalog item
+  description: Checks that the agent attempted a lookup for the requested SKU.
+  evidence: The recorded tool names and exact arguments.
+  pass: A lookup call used the requested SKU.
+  fail: The recorded trace contains no lookup for the requested SKU.
+  missing_evidence: An absent tool-call trace is an error.

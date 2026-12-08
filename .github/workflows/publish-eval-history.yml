@@ -1,0 +1,94 @@
+name: Publish evaluation history
+
+on:
+  workflow_run:
+    workflows: [PR checks]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  summarize:
+    if: >-
+      github.event.workflow_run.path == '.github/workflows/tests.yml' &&
+      (github.event.workflow_run.event == 'pull_request' ||
+        ((github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
+          github.event.workflow_run.head_branch == github.event.repository.default_branch))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      suites: ${{ steps.summary.outputs.result }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: artifact
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const name = 'replay-reports-' + run.run_attempt;
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              ...context.repo, run_id: run.id, name,
+            });
+            return artifacts.some((item) => item.name === name && !item.expired && item.size_in_bytes <= 262144);
+      - uses: actions/download-artifact@v4
+        if: steps.artifact.outputs.result == 'true'
+        with:
+          name: replay-reports-${{ github.event.workflow_run.run_attempt }}
+          path: ${{ runner.temp }}/eval-reports
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - id: summary
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { join } = require('node:path');
+            const { readReports } = require('./scripts/archive_eval.cjs');
+            return readReports(join(process.env.RUNNER_TEMP, 'eval-reports'));
+
+  publish:
+    needs: summarize
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/github-script@v8
+        env:
+          EVAL_SUMMARY: ${{ needs.summarize.outputs.suites }}
+        with:
+          script: |
+            const { archiveResults } = require('./scripts/archive_eval.cjs');
+            const path = await archiveResults(github, context, JSON.parse(process.env.EVAL_SUMMARY));
+            await core.summary.addRaw('Archived to `eval-history:' + path + '`.').write();
+
+  comment:
+    needs: [summarize, publish]
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: eval-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/github-script@v8
+        env:
+          EVAL_SUMMARY: ${{ needs.summarize.outputs.suites }}
+        with:
+          script: |
+            const { publishPullRequestResults } = require('./scripts/comment_eval.cjs');
+            await publishPullRequestResults(github, context, JSON.parse(process.env.EVAL_SUMMARY));

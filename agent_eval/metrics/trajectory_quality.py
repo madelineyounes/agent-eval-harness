@@ -1,6 +1,7 @@
 from statistics import mean, stdev
 
 from agent_eval.intervals import judge_interval
+from agent_eval.judge_providers import reported_temperature
 
 
 def evaluate(run, judge, model, threshold, repeats, rubric_version):
@@ -25,6 +26,8 @@ def evaluate(run, judge, model, threshold, repeats, rubric_version):
             results.append({"repeat": index, "error": str(error) or type(error).__name__})
         else:
             repeat = {"repeat": index, "score": score, "reason": reason}
+            if (temperature := reported_temperature(grade.get("effective_temperature"))) is not None:
+                repeat["effective_temperature"] = temperature
             if grade.get("usage") is not None:
                 repeat["usage"] = grade["usage"]
             results.append(repeat)
@@ -33,9 +36,13 @@ def evaluate(run, judge, model, threshold, repeats, rubric_version):
     complete = len(scores) == repeats
     score = mean(scores) if complete else None
     status = "error" if not complete else "pass" if score >= threshold else "fail"
+    reason = "Applied the threshold to the mean judge score"
+    if not complete:
+        errors = {repeat["error"] for repeat in results if "error" in repeat}
+        reason = next(iter(errors)) if len(errors) == 1 else "One or more judge repeats failed"
     return {
         "status": status,
-        "reason": "Applied the threshold to the mean judge score" if complete else "One or more judge repeats failed",
+        "reason": reason,
         "model": model,
         "rubric_version": rubric_version,
         "threshold": threshold,

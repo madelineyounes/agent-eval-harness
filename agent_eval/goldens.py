@@ -163,7 +163,7 @@ def draft_document(root, source, document_id, output):
     return proposal
 
 
-def promote(root, report, run_id, output, reason, *, reviewed_case=None, excerpt=None):
+def promote(root, report, run_id, output, reason, *, reviewed_case=None, excerpt=None, include_capture=False):
     root = Path(root)
     dataset = load_dataset(root)
     output = staging_root(root, output)
@@ -171,21 +171,31 @@ def promote(root, report, run_id, output, reason, *, reviewed_case=None, excerpt
             or not nonempty(report.get("dataset_version")) or not isinstance(report.get("cases"), list)
             or not nonempty(run_id) or not nonempty(reason)):
         raise ValueError("Promotion requires a versioned report, run ID, and review reason")
-    matches = [case for case in report["cases"] if isinstance(case, dict) and case.get("run_id") == run_id]
+    matches = []
+    for case in report["cases"]:
+        if not isinstance(case, dict):
+            continue
+        attempts = case.get("attempts", [case])
+        if not isinstance(attempts, list):
+            raise ValueError("Report attempts must be a list")
+        matches.extend((case.get("id"), attempt) for attempt in attempts
+                       if isinstance(attempt, dict) and attempt.get("run_id") == run_id)
     if len(matches) != 1:
-        raise ValueError("Promotion requires exactly one report case for the run ID")
-    observed = matches[0]
-    case_id = observed.get("id")
+        raise ValueError("Promotion requires exactly one report capture for the run ID")
+    case_id, observed = matches[0]
     case_path(root, case_id)
     cases = {case["id"]: case for case in dataset["cases"]}
     case = cases.get(case_id)
     if case is None:
         if not isinstance(reviewed_case, dict) or reviewed_case.get("review_status") != "approved":
             raise ValueError("New cases require independently reviewed expectations and approved provenance")
-        case = {**reviewed_case, "split": "development"}
-        validate_case(case, case_id, "development")
-        if any(item["scenario_family"] == case["scenario_family"] and item["split"] == "held-out" for item in cases.values()):
-            raise ValueError("A new development case cannot reuse a held-out scenario family")
+        split = reviewed_case.get("split", "development")
+        if split not in SPLITS:
+            raise ValueError("Choose development or held-out for the reviewed case")
+        case = {**reviewed_case, "split": split}
+        validate_case(case, case_id, split)
+        if any(item["scenario_family"] == case["scenario_family"] and item["split"] != split for item in cases.values()):
+            raise ValueError("A scenario family must stay in one split")
     elif report["dataset_version"] != dataset["dataset_version"]:
         raise ValueError("Existing-case promotions require the current dataset revision")
 
@@ -206,16 +216,30 @@ def promote(root, report, run_id, output, reason, *, reviewed_case=None, excerpt
         reference = {
             "run_id": run_id, "source_dataset_version": report["dataset_version"], "agent_version": run["agent_version"],
             "metric_versions": {metric: results[metric]["metric_version"] for metric in required}, "reason": reason,
+            "source_capture_sha256": sha256(json.dumps(run, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest(),
+            "target_dataset_version": dataset["dataset_version"], "target_split": case["split"],
+            "capture_review": "approved-for-inclusion" if include_capture else "review-before-including-capture",
         }
+        evaluation = report.get("evaluation")
+        if isinstance(evaluation, dict) and nonempty(evaluation.get("id")):
+            reference["evaluation_id"] = evaluation["id"]
+        if "position" in observed:
+            reference["attempt_position"] = observed["position"]
+        for field in ("agent_model", "agent_temperature"):
+            if field in run:
+                reference[field] = run[field]
         if excerpt is not None:
             reference["excerpt"] = excerpt
         references = [*references, reference]
 
     proposal = output / case_id / sha256(run_id.encode()).hexdigest()[:16]
     path = case_path(proposal, case_id)
-    write_proposal(output, path, {**case, "references": references})
+    proposed_case = {**case, "references": references}
+    if include_capture:
+        proposed_case["run"] = run
+    write_proposal(output, path, proposed_case)
     if case_id not in cases:
         manifest = read(root / "manifest.json")
-        manifest["splits"]["development"].append(case_id)
+        manifest["splits"][case["split"]].append(case_id)
         write_proposal(output, proposal / "manifest.json", manifest)
     return path
