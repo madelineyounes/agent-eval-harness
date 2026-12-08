@@ -189,7 +189,9 @@ jobs:
 
   release:
     needs: tests
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: >-
+      !cancelled() && needs.tests.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     permissions:
       contents: write
     uses: ./.github/workflows/distribution.yml
