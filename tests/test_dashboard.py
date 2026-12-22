@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -45,7 +46,12 @@ class DashboardTests(unittest.TestCase):
                 self.assertIn('<p class="wordmark">', page)
                 self.assertIn('id="dashboard-theme"', page)
                 self.assertIn("data:image/png;base64,", page)
-                self.assertNotIn("<link", page)
+                self.assertIn('class="logo"', page)
+                self.assertIn('rel="icon"', page)
+                self.assertEqual(re.findall(r'<option value="(\w+)">', page), ["green", "black", "blue", "cream", "dark"])
+                loaded = re.findall(r'(?:url\(|<link[^>]* href=|src=)"([^"]*)"', page)
+                self.assertGreaterEqual(len(loaded), 8)
+                self.assertTrue(all(target.startswith("data:") for target in loaded))
                 if expected == 0:
                     self.assertIn("No earlier compatible run", page)
                 else:

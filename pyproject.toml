@@ -20,7 +20,7 @@ packages = ["agent_eval", "agent_eval.metrics", "agent_eval._bundled_metrics"]
 "agent_eval._bundled_metrics" = "metrics"
 
 [tool.setuptools.package-data]
-agent_eval = ["dashboard.css", "dashboard_grain.png", "dashboard_theme.js", "dashboard_catalog.js"]
+agent_eval = ["dashboard.css", "dashboard_theme.js", "dashboard_catalog.js", "dashboard_assets/*"]
 "agent_eval._bundled_metrics" = ["*.yaml", "*.yml"]
 
 [tool.setuptools.dynamic]
