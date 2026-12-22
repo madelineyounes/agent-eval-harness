@@ -406,10 +406,25 @@ def catalog_entry(link, entry):
             f"<p>{description}</p>{definitions}{settings}</article>")
 
 
+def data_uri(path):
+    kinds = {".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
+    return f"data:{kinds[path.suffix]};base64,{b64encode(path.read_bytes()).decode('ascii')}"
+
+
+def dashboard_styles(assets):
+    images = "".join(f'--{name.replace(".", "-")}: url("{data_uri(assets / name)}");'
+                     for name in ("paper.png", "wear.png", "fade.png", "logo-ink.svg", "logo-pink.svg"))
+    fonts = "".join(f'@font-face {{font-family: "{family}"; font-weight: {weight}; src: url("{data_uri(assets / name)}") format("woff2");}}'
+                    for family, weight, name in (("Fraunces", "500 700", "fraunces-latin.woff2"),
+                                                 ("Source Serif 4", "400 700", "source-serif-4-latin.woff2")))
+    return f"{fonts}:root {{{images}}}{(assets.parent / 'dashboard.css').read_text(encoding='utf-8')}"
+
+
 def html_page(suites, metrics, sections, catalog):
     assets = Path(__file__).parent
-    styles = (assets / "dashboard.css").read_text(encoding="utf-8")
-    grain = b64encode((assets / "dashboard_grain.png").read_bytes()).decode("ascii")
+    artwork = assets / "dashboard_assets"
+    styles = dashboard_styles(artwork)
+    icon = (artwork / "icon.svg").read_text(encoding="utf-8").strip()
     theme = (assets / "dashboard_theme.js").read_text(encoding="utf-8")
     catalog_script = (assets / "dashboard_catalog.js").read_text(encoding="utf-8")
     passed = sum(row[1] == "Passed" for row in suites)
@@ -431,32 +446,37 @@ def html_page(suites, metrics, sections, catalog):
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pomona | Evaluation results</title>
-  <style>:root {{--paper-grain: url("data:image/png;base64,{grain}");}}{styles}</style>
+  <link rel="icon" type="image/svg+xml" href="{data_uri(artwork / "icon.svg")}">
+  <style>{styles}</style>
   <script>{theme}</script>
 </head>
 <body>
-<header class="masthead">
-  <div class="layout">
-    <div class="brand-bar">
-      <p class="wordmark"><span class="brand-mark" aria-hidden="true"></span>Pomona</p>
-      <nav aria-label="Report sections">{links}</nav>
-      <label class="theme-control">Theme
-        <select id="dashboard-theme">
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-      </label>
-    </div>
-    <h1>Evaluation results</h1>
-    <dl class="overview">
-      <div><dt>Suites passed</dt><dd>{passed}<small> / {len(suites)}</small></dd></div>
-      <div><dt>Metrics regressed</dt><dd class="loss">{regressed}</dd></div>
-      <div><dt>Metrics improved</dt><dd class="gain">{improved}</dd></div>
-    </dl>
-  </div>
+<header class="bar">
+  <p class="wordmark"><span class="brand-mark" aria-hidden="true">{icon}</span>Pomona</p>
+  <nav aria-label="Report sections">{links}</nav>
+  <label class="theme-control">Mat
+    <select id="dashboard-theme">
+      <option value="green">Green</option>
+      <option value="black">Black</option>
+      <option value="blue">Blue</option>
+      <option value="cream">Cream</option>
+      <option value="dark">Dark</option>
+    </select>
+  </label>
 </header>
-<main class="layout content">
+<main class="sheet">
+  <div class="hero">
+    <div>
+      <h1>Evaluation results</h1>
+      <p>See what grew well and what needs pruning.</p>
+    </div>
+    <span class="logo" aria-hidden="true"><i class="pink"></i><i class="ink"></i></span>
+  </div>
+  <dl class="overview">
+    <div><dt>Suites passed</dt><dd>{passed}<small> / {len(suites)}</small></dd></div>
+    <div><dt>Metrics regressed</dt><dd class="loss">{regressed}</dd></div>
+    <div><dt>Metrics improved</dt><dd class="gain">{improved}</dd></div>
+  </dl>
   <nav class="report-tabs" aria-label="Evaluation views">
     <a id="results-tab" href="#report-results">Results</a>
     <a id="catalog-tab" href="#metric-catalog">Metric catalog</a>

@@ -8,13 +8,25 @@
 | Pomona Eval | Explains the category in the name, with a more technical tone. |
 | Pomona Bench | Suggests a fixed benchmark suite and gives less weight to replay and run history. |
 
-Use **Pomona** as the display name. The dashboard wordmark pairs a Georgia serif with a hooked pruning blade and a clay handle. The knife is decorative. Use the written name as the accessible label.
+Use **Pomona** as the display name. The logo is decorative. Use the written name as the accessible label.
+
+## Logo
+
+![Pomona logo: a hooked pruning knife with a dark blade and a pink handle](pomona-logo.png)
+
+The logo is the hooked knife Pomona prunes her orchard with. It is printed in the same two inks as the [Arachne](https://github.com/madelineyounes/agent-sdlc) logo.
+
+| File | Use it for |
+| --- | --- |
+| [logo-ink.svg](../agent_eval/dashboard_assets/logo-ink.svg) and [logo-pink.svg](../agent_eval/dashboard_assets/logo-pink.svg) | The two print layers, used as CSS masks so each mat can color them. Use them at 80 px or wider. |
+| [icon.svg](../agent_eval/dashboard_assets/icon.svg) | The flat version, for the browser tab, the header, and other small sizes. |
+| [pomona-logo.png](pomona-logo.png) | Documents and listings that need one flat image with a transparent background. |
 
 ## Reuse dashboard assets
 
 Use the display name **Pomona** and the short description "evaluation harness for coding agents and PR reviews" in app listings, release notes, CLI help, and first introductions. Let surrounding text establish the name on pages where the wordmark is already visible.
 
-The [dashboard stylesheet](../agent_eval/dashboard.css) defines the wordmark, pruning mark, palettes, and typography. Apply `wordmark` to the written name and put a decorative `brand-mark` span with `aria-hidden="true"` before it. The [theme script](../agent_eval/dashboard_theme.js) resolves System, Light, and Dark to the matching palette. Reuse the [paper grain](../agent_eval/dashboard_grain.png) with the paper background. The [dashboard renderer](../agent_eval/dashboard.py) shows how to embed all three for offline use.
+The [dashboard stylesheet](../agent_eval/dashboard.css) defines the palettes, typography, and print effects. The [theme script](../agent_eval/dashboard_theme.js) applies the saved mat before the page paints. The fonts, textures, and logo are in [dashboard_assets](../agent_eval/dashboard_assets), and the [dashboard renderer](../agent_eval/dashboard.py) embeds them for offline use. Embedding adds about 300 KB to each report.
 
 Keep `agent_eval`, the GitHub repository slug, CLI flags, workflow selectors and job IDs, artifact paths, archive markers, and persisted fields stable when changing display text.
 
@@ -28,23 +40,27 @@ Ovid's story pairs Pomona, the Roman goddess of fruit, with Vertumnus. These col
 
 ## Color and typography
 
-| Role | Light | Dark |
+The dashboard uses Arachne's look: a paper sheet on a cutting mat, printed in two inks that are slightly out of line. The palettes, textures, and fonts come from [Arachne's stylesheet](https://github.com/madelineyounes/agent-sdlc/blob/main/web/theme.css). Copy changes across by hand when that file changes.
+
+| Mat | Mat color | Sheet | Ink | Second ink |
+| --- | --- | --- | --- | --- |
+| **Green** (default) | `#2E6A56` | `#F2EEDC` | `#0F4D43` | `#FF48B0` |
+| **Black** | `#1E1F22` | `#F4F1EA` | `#1A1A1A` | `#F65058` |
+| **Blue** | `#1F4F8F` | `#F1EFE8` | `#1D3F8F` | `#FF6C2F` |
+| **Cream** | `#E6DBC2` | `#FBF6EA` | `#6A1F2B` | `#00838A` |
+| **Dark** | `#151618` | `#232428` | `#F6EFDF` | `#F65058` |
+
+Dark is specific to Pomona. Arachne keeps a light sheet on every mat.
+
+| Outcome | Light sheets | Dark |
 | --- | --- | --- |
-| Paper and panel | `#F7F1E7`, `#FFFAF3` | `#211C19`, `#2B2420` |
-| Ink and secondary text | `#30251F`, `#67564B` | `#F2E9DD`, `#C9B6A7` |
-| Clay accent | `#8B402B` | `#E8A98A` |
-| Pass and improvement text | `#35533D` | `#B5D0AC` |
-| Failure and regression text | `#8B372E` | `#F1B4A7` |
-| Incomplete comparison text | `#775019` | `#EFCB88` |
-| Chart marks for pass, fail, and error | `#517557`, `#A14335`, `#8B5C23` | `#A0BD97`, `#DC8B7D`, `#D5AD67` |
+| Pass and improvement | `#00636A` | `#7FD0CF` |
+| Failure and regression | `#B8003F` | `#FF9DB4` |
+| Error and incomplete comparison | `#FFE34D` | `#FFE34D` |
 
-Use Georgia for headings and the wordmark, the system sans-serif for tables and controls, and a system monospace for case identifiers and captured evidence. Fonts and styles are available offline.
+Use Fraunces for headings and the wordmark, Source Serif 4 for text and tables, and a system monospace for case identifiers and captured evidence. Both fonts use the [SIL Open Font License](../agent_eval/dashboard_assets/FONT-LICENSES.txt).
 
-Secondary text on cream measures 6.21:1. Pass, failure, and incomplete labels measure 7.07:1, 6.28:1, and 5.86:1 on their badge backgrounds. The weakest chart-mark contrast against its track is 3.77:1. Pair chart colors with labels, counts, or signed values so the result can be read by color, text, or position. [W3C text contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [W3C non-text contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
-
-In dark mode, the same badge pairings measure 6.28:1, 6.73:1, and 6.99:1. The weakest chart-mark contrast on the dark track is 3.45:1.
-
-Choose **System**, **Light**, or **Dark** in the dashboard header. Both palettes use a faint paper grain. The standalone HTML embeds the grain and theme controls.
+The lowest text contrast on any mat is 4.79:1, for secondary text on table headers. Failure bars carry a dot pattern, and every chart has labels, counts, or signed values, so results can be read without color. The dashboard drops its textures when the system asks for more contrast. [W3C text contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 
 ## Preview the dashboard
 
@@ -58,4 +74,4 @@ Open `artifacts/pomona-preview.html` in a browser. The synthetic preview shows a
 
 ![Pomona preview with suite outcomes, a historical regression, and failing case evidence](pomona-preview.png)
 
-[View the same synthetic report in dark mode](pomona-preview-dark.jpg).
+[View the same synthetic report on the Dark mat](pomona-preview-dark.jpg).

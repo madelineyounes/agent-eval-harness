@@ -1,5 +1,7 @@
 # Pomona
 
+<img src="docs/pomona-logo.png" alt="" width="220">
+
 Pomona is an evaluation harness for coding agents and PR reviews. Replay captured runs with selectable YAML metrics. The first examples use synthetic JSON fixtures. The CLI requires Python 3.12 or later. Replay works offline after setup.
 
 ## Why Pomona?
